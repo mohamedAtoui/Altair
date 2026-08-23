@@ -1,89 +1,91 @@
 # Altair — Topologies of Thoughts
 
-An interactive 3D data visualization platform that lets you explore datasets using hand gestures. Upload any CSV, watch it transform into a particle cloud, and manipulate it in real-time through your webcam.
+Upload a CSV, watch it become a 3D particle cloud, and reshape it with your
+hands. Altair renders each row as a point in space, draws the graph between
+them, and lets you push, grab and re-layout the cloud through your webcam — hand
+tracking runs on-device via MediaPipe, so video frames never leave the browser.
 
-## What It Does
+![Altair rendering 2,200 points in decentralized topology, clusters linked by sparse bridges](docs/assets/topology-decentralized.png)
 
-Altair renders tabular data as a 3D particle system where each row becomes a point in space. You can map columns to position, color, and size, then explore the data physically using six hand gestures tracked via your webcam.
+## Three ways to see the same data
 
-Three network topology modes reveal different structural relationships in your data:
+The same rows, relaid out three ways. Swipe left or right to cycle between them;
+transitions animate over 800 ms.
 
-- **Centralized** — Hub-and-spoke layout where one central node connects to all others
-- **Decentralized** — Clustered groups with sparse bridges between them
-- **Distributed** — k-nearest-neighbor connections where each node links to its closest peers
+| Centralized | Decentralized | Distributed |
+|---|---|---|
+| ![Hub and spoke: every node wired to one centre](docs/assets/topology-centralized.png) | ![Dense local groups with sparse bridges between them](docs/assets/topology-decentralized.png) | ![k-nearest-neighbour mesh](docs/assets/topology-distributed.png) |
+| One hub connects to everything. The hub renders at 3× size. | Clusters form per category, joined by a few bridges. | Each node links to its 4 nearest neighbours. |
 
-Swipe gestures switch between topologies in real-time with smooth animated transitions.
+<sub>Captured headlessly from a 2,200-row dataset, positions mapped to three
+numeric columns and colour to a categorical one.</sub>
 
-## Hand Gestures
+## Hand gestures
 
-| Gesture | Action |
-|---------|--------|
-| Open Hand | Push particles away from your hand |
-| Pinch | Select a single data point |
-| Fist | Collapse clusters toward your hand |
-| Point | Highlight a category, dim everything else |
-| Swipe Left/Right | Cycle through topology modes |
+Six gestures, classified from MediaPipe's 21 hand landmarks at ~30 fps:
 
-Hand tracking runs on-device via MediaPipe — no data leaves your browser.
+| Gesture | Action | How it is detected |
+|---|---|---|
+| Open hand | Push particles away from your palm | none of the below |
+| Pinch | Select a single point | thumb–index distance < 0.05 |
+| Fist | Collapse the cloud toward your hand | mean finger curl < 0.08 |
+| Point | Highlight one category, dim the rest | index extended > 0.15 |
+| Swipe left / right | Cycle topology | palm velocity > 0.04 over ≥ 5 frames |
 
-## Data Pipeline
+Raw landmarks are jittery, so the palm centre runs through a One-Euro filter and
+gestures debounce over 3 frames before they fire. Swipes carry a 1.5 s cooldown
+so one flick does not skip two modes.
 
-1. Upload a CSV (or pick a built-in demo dataset)
-2. Columns are auto-analyzed and classified as numeric, categorical, or text
-3. Smart auto-detection maps columns to X/Y/Z position, color, and size
-4. UMAP dimensionality reduction projects high-dimensional data into 3D (runs in a web worker)
-5. k-NN graph edges are computed to form the network topology
-6. Particles render via instanced meshes with a bloom post-processing pass
+![The full interface: data import, column mapping, category filters and live statistics](docs/assets/interface.png)
 
-You can override any mapping manually, toggle category visibility, and view column statistics and correlations.
+## The pipeline
 
-## Built-in Demo Datasets
+1. Parse the CSV (PapaParse) and classify every column as numeric, categorical
+   or text.
+2. Auto-map columns to position, colour and size — or override any of them.
+3. Position either from three chosen columns, or by **UMAP** projecting all
+   numeric columns into 3D. UMAP runs in a web worker so the frame loop never
+   stalls.
+4. Build a k-NN graph for the edges.
+5. Render every point from **one instanced mesh** — a single draw call — with a
+   bloom pass over the top.
 
-- Knowledge Concepts
-- Startups
-- Exoplanets
-- Fitness Tracker
+Physics (repulsion, springs, collapse, damping) runs in JavaScript over
+`Float32Array`s and writes instance matrices each frame. The GPU does the
+drawing, not the simulation — there are no compute shaders here.
 
-## Features
+**On scale:** there is no particle cap. The count is simply your CSV's row
+count, so it is bounded by what the simulation loop can push per frame rather
+than by any constant in the code. The images above are 2,200 points; the four
+bundled demo datasets are 80–400.
 
-- **Real-time 3D rendering** — 10K+ particles via Three.js instanced meshes
-- **Hand tracking** — MediaPipe 21-point hand landmarks at ~30fps
-- **Gesture classification** — Rule-based detection with debouncing and One-Euro filtering for smooth tracking
-- **Particle physics** — Repulsion, spring dynamics, collapse, and damping
-- **Dynamic column mapping** — Reassign what drives position, color, size, and labels on the fly
-- **Filtering** — Toggle visibility per category
-- **Presentation mode** — Save snapshots and build a story walkthrough
-- **Onboarding** — Interactive 5-step tutorial for first-time users
-
-## Tech Stack
-
-- **React 19** + **TypeScript** + **Vite**
-- **Three.js** / **React Three Fiber** / **Drei** — 3D rendering
-- **Zustand** — State management (6 stores: app, data, particles, graph, hand, presentation)
-- **MediaPipe Tasks Vision** — Hand landmark detection via WASM/GPU
-- **UMAP-JS** — Dimensionality reduction
-- **PapaParse** — CSV parsing
-- **D3 Scale / D3 Scale Chromatic** — Data normalization and color schemes
-
-## Getting Started
+## Run it
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
-Open `http://localhost:5173` and allow camera access when prompted.
+Open `http://localhost:5173` and allow camera access. Not deployed anywhere yet
+— it needs a webcam, so it is a run-locally project for now.
 
-## Project Structure
+MediaPipe's WASM runtime and hand-landmark model are fetched from a CDN on first
+load, so the first run needs network access even though inference is local.
+
+## Layout
 
 ```
 src/
-├── components/
-│   ├── scene/       # 3D scene: particles, edges, hand cursor, labels, tooltips
-│   └── ui/          # Overlay panels: data import, topology selector, filters, onboarding
-├── hooks/           # Hand tracking, gesture classification, data loading, physics
-├── stores/          # Zustand state stores
-├── lib/             # Algorithms: gesture detection, physics, layout engine, graph processing
-├── types/           # TypeScript interfaces
-└── constants/       # Tunable parameters
+  components/scene/   particles, edges, labels, hand cursor — the Three.js side
+  components/ui/      import panel, topology selector, filters, onboarding
+  hooks/              hand tracking, gesture classification, physics, data load
+  lib/                gestureDetection, particlePhysics, layoutEngine, umapWorker
+  stores/             six Zustand stores: app, data, particles, graph, hand, presentation
+  constants/          every tunable in one file
 ```
+
+## Stack
+
+React 19 · TypeScript · Vite 7 · Three.js via React Three Fiber + drei ·
+`@react-three/postprocessing` for bloom · MediaPipe Tasks Vision · umap-js ·
+PapaParse · D3 scales · Zustand.

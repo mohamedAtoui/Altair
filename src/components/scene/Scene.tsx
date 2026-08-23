@@ -7,6 +7,7 @@ import { FloatingLabels } from './FloatingLabel';
 import { EdgeLines } from './EdgeLines';
 import { EdgeLabels } from './EdgeLabels';
 import { NodeLabels } from './NodeLabels';
+import { LabelBoundary } from './LabelBoundary';
 import { useGestureClassifier } from '../../hooks/useGestureClassifier';
 import { useParticleInteraction } from '../../hooks/useParticleInteraction';
 import { BLOOM_INTENSITY, BLOOM_THRESHOLD, BLOOM_SMOOTHING } from '../../constants/index';
@@ -34,8 +35,10 @@ export function Scene() {
 
       <EdgeLines />
       <ParticleCloud />
-      <EdgeLabels />
-      <NodeLabels />
+      <LabelBoundary>
+        <EdgeLabels />
+        <NodeLabels />
+      </LabelBoundary>
       <HandCursor />
       <Tooltip3D />
       <FloatingLabels />
