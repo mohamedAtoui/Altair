@@ -5,7 +5,7 @@ hands. Altair renders each row as a point in space, draws the graph between
 them, and lets you push, grab and re-layout the cloud through your webcam — hand
 tracking runs on-device via MediaPipe, so video frames never leave the browser.
 
-![Altair rendering 2,200 points in decentralized topology, clusters linked by sparse bridges](docs/assets/topology-decentralized.png)
+![Orbiting a 2,200-point cloud in decentralized topology: clusters of particles linked by sparse bridge edges, rotating in 3D](docs/assets/hero.gif)
 
 ## Three ways to see the same data
 
