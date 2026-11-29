@@ -1,4 +1,4 @@
-// ── Topologies of Thoughts — App Store ──────────────────────────────
+// ── LATENT SPACE — App Store ────────────────────────────────────────
 import { create } from 'zustand';
 
 export type AppMode = 'idle' | 'loading' | 'exploring' | 'presenting';
@@ -11,6 +11,7 @@ interface AppState {
   isPanelCollapsed: boolean;
   isWebcamVisible: boolean;
   isOnboardingComplete: boolean;
+  isIntroComplete: boolean;
   error: string | null;
 }
 
@@ -21,6 +22,7 @@ interface AppActions {
   togglePanel: () => void;
   toggleWebcam: () => void;
   setOnboardingComplete: (complete: boolean) => void;
+  setIntroComplete: (complete: boolean) => void;
   setError: (error: string | null) => void;
 }
 
@@ -31,6 +33,7 @@ export const useAppStore = create<AppState & AppActions>((set) => ({
   isPanelCollapsed: true,
   isWebcamVisible: true,
   isOnboardingComplete: false,
+  isIntroComplete: false,
   error: null,
 
   setMode: (mode) => set({ mode }),
@@ -39,5 +42,6 @@ export const useAppStore = create<AppState & AppActions>((set) => ({
   togglePanel: () => set((s) => ({ isPanelCollapsed: !s.isPanelCollapsed })),
   toggleWebcam: () => set((s) => ({ isWebcamVisible: !s.isWebcamVisible })),
   setOnboardingComplete: (complete) => set({ isOnboardingComplete: complete }),
+  setIntroComplete: (complete) => set({ isIntroComplete: complete }),
   setError: (error) => set({ error }),
 }));

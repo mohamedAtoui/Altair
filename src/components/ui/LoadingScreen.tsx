@@ -1,14 +1,39 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useAppStore } from '../../stores/useAppStore';
 import { useDataStore } from '../../stores/useDataStore';
+import { useMLStore } from '../../stores/useMLStore';
+
+const ML_MESSAGES = [
+  'Running UMAP on high-dimensional embeddings...',
+  'Computing k-NN similarity graph...',
+  'Projecting latent space to 3D...',
+  'Analyzing cluster structure...',
+  'Building topology connections...',
+];
+
+const DEFAULT_MESSAGES = [
+  'Processing data...',
+  'Analyzing columns...',
+  'Computing positions...',
+];
 
 export const LoadingScreen: React.FC = () => {
   const mode = useAppStore((s) => s.mode);
   const processingProgress = useDataStore((s) => s.processingProgress);
+  const datasetType = useMLStore((s) => s.datasetType);
+
+  const message = useMemo(() => {
+    const messages = datasetType ? ML_MESSAGES : DEFAULT_MESSAGES;
+    const idx = Math.min(
+      Math.floor(processingProgress * messages.length),
+      messages.length - 1
+    );
+    return messages[idx];
+  }, [processingProgress, datasetType]);
 
   if (mode !== 'loading') return null;
 
-  const progressPct = Math.min(Math.max(processingProgress, 0), 100);
+  const progressPct = Math.min(Math.max(processingProgress * 100, 0), 100);
   const barWidth = 30;
   const filled = Math.round((progressPct / 100) * barWidth);
   const empty = barWidth - filled;
@@ -50,6 +75,18 @@ export const LoadingScreen: React.FC = () => {
           }}
         >
           Processing data
+        </div>
+
+        {/* Status message */}
+        <div
+          style={{
+            fontSize: 10,
+            color: 'rgba(255,255,255,0.4)',
+            marginBottom: 16,
+            textAlign: 'center',
+          }}
+        >
+          {message}
         </div>
 
         {/* Terminal progress bar */}

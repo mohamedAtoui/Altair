@@ -9,10 +9,9 @@ import {
 } from 'three';
 import { useGraphStore } from '../../stores/useGraphStore';
 import { useParticleStore } from '../../stores/useParticleStore';
+import { attentionGradient } from '../../lib/mlColorSchemes';
 
-const _cyanColor = new Color('#00e5ff');
-const _magentaColor = new Color('#e040fb');
-const _whiteColor = new Color('#ffffff');
+const _softColor = new Color('rgb(150, 180, 220)');
 
 export function EdgeLines() {
   const linesRef = useRef<ThreeLineSegments>(null);
@@ -25,18 +24,22 @@ export function EdgeLines() {
     let op: number;
 
     switch (topologyMode) {
-      case 'centralized':
-        color = _cyanColor;
+      case 'hubs':
+        color = _softColor;
+        op = 0.3;
+        break;
+      case 'clusters':
+        color = _softColor;
         op = 0.25;
         break;
-      case 'decentralized':
-        color = _whiteColor;
-        op = 0.18;
+      case 'attention':
+        color = _softColor;
+        op = 0.4;
         break;
-      case 'distributed':
+      case 'similarity':
       default:
-        color = _cyanColor;
-        op = 0.12;
+        color = _softColor;
+        op = 0.2;
         break;
     }
 
@@ -46,6 +49,7 @@ export function EdgeLines() {
         transparent: true,
         opacity: op,
         depthWrite: false,
+        vertexColors: true,
       }),
       opacity: op,
     };
@@ -66,7 +70,6 @@ export function EdgeLines() {
     if (!linesRef.current || !showEdges || edges.length === 0) return;
 
     const { currentPositions } = useParticleStore.getState();
-    const { hubNodeIndex } = useGraphStore.getState();
     const posAttr = geometry.getAttribute('position') as Float32BufferAttribute;
     const colAttr = geometry.getAttribute('color') as Float32BufferAttribute;
     const posArr = posAttr.array as Float32Array;
@@ -85,24 +88,15 @@ export function EdgeLines() {
       posArr[i6 + 4] = currentPositions[t3 + 1];
       posArr[i6 + 5] = currentPositions[t3 + 2];
 
-      // Color edges based on topology
-      let r = 0, g = 0.9, b = 1.0; // cyan default
-      if (topologyMode === 'centralized') {
-        // Bright cyan spokes from hub
-        r = 0; g = 0.9; b = 1.0;
-      } else if (topologyMode === 'decentralized') {
-        // Inter-cluster edges white, intra-cluster use edge weight
-        if (edge.weight < 0.5) {
-          // Inter-cluster bridge: white
-          r = 1.0; g = 1.0; b = 1.0;
-        } else {
-          // Intra-cluster: magenta-ish
-          r = 0.88; g = 0.25; b = 0.98;
-        }
-      } else {
-        // Distributed: similarity gradient
+      let r = 0.59, g = 0.71, b = 0.86; // rgb(150,180,220) normalized
+
+      if (topologyMode === 'attention') {
+        // Attention mode: keep warm gradient (functional, shows weight)
         const w = Math.min(edge.weight, 1);
-        r = w * 0; g = w * 0.9; b = w * 1.0;
+        const rgb = attentionGradient(w);
+        r = rgb[0];
+        g = rgb[1];
+        b = rgb[2];
       }
 
       colArr[i6] = r;
@@ -117,9 +111,10 @@ export function EdgeLines() {
     colAttr.needsUpdate = true;
     geometry.setDrawRange(0, edges.length * 2);
 
-    // Update material opacity based on weights
     if (linesRef.current.material instanceof LineBasicMaterial) {
-      linesRef.current.material.opacity = opacity;
+      linesRef.current.material.opacity = topologyMode === 'attention'
+        ? 0.6
+        : opacity;
       linesRef.current.material.vertexColors = true;
     }
   });

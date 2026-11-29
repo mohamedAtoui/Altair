@@ -1,0 +1,34 @@
+{
+  "method": "CPU k-NN construction only; 1 warm-up and 5 timed runs; k=4",
+  "node": "v25.6.1",
+  "platform": "darwin",
+  "architecture": "x64",
+  "cpu": "Intel(R) Core(TM) i9-9980HK CPU @ 2.40GHz",
+  "measurements": [
+    {
+      "rows": 250,
+      "edges": 597,
+      "median_ms": 15.63,
+      "max_ms": 16.17
+    },
+    {
+      "rows": 500,
+      "edges": 1223,
+      "median_ms": 69.36,
+      "max_ms": 74.45
+    },
+    {
+      "rows": 1000,
+      "edges": 2416,
+      "median_ms": 298.23,
+      "max_ms": 330.15
+    },
+    {
+      "rows": 2000,
+      "edges": 4862,
+      "median_ms": 1327.2,
+      "max_ms": 1361.94
+    }
+  ],
+  "limitation": "Not a browser frame-rate, UMAP, mobile, or GPU rendering benchmark."
+}

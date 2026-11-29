@@ -73,9 +73,9 @@ export function generateExoplanets(count = 400): DataRow[] {
   const rows: DataRow[] = [];
 
   for (let i = 0; i < count; i++) {
-    let mass = Math.round(between(rng, 0.01, 20) * 100) / 100;
+    const mass = Math.round(between(rng, 0.01, 20) * 100) / 100;
     let radius = Math.round(between(rng, 0.3, 15) * 100) / 100;
-    let orbital_period = Math.round(between(rng, 0.5, 1000) * 100) / 100;
+    const orbital_period = Math.round(between(rng, 0.5, 1000) * 100) / 100;
     let temperature = Math.round(between(rng, 200, 3000));
     const star_type = pick(rng, starTypes);
     const discovery_method = pick(rng, methods);

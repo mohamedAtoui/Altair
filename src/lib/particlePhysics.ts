@@ -1,12 +1,12 @@
 import {
   REPEL_RADIUS,
   REPEL_STRENGTH,
-  COLLAPSE_SPEED,
   DAMP_LAMBDA,
 } from '../constants/index';
 
 /**
- * Push particles away from hand position with inverse-square falloff.
+ * Push particles away from hand position with smooth cubic falloff.
+ * Particles outside the radius gently spring back instead of snapping.
  */
 export function applyRepel(
   currentPositions: Float32Array,
@@ -27,7 +27,9 @@ export function applyRepel(
 
     if (distSq < r2 && distSq > 0.001) {
       const dist = Math.sqrt(distSq);
-      const force = REPEL_STRENGTH * (1 - dist / REPEL_RADIUS);
+      const t = 1 - dist / REPEL_RADIUS;
+      // Cubic falloff — strong near hand, gentle fade at edge
+      const force = REPEL_STRENGTH * t * t;
       const nx = dx / dist;
       const ny = dy / dist;
       const nz = dz / dist;
@@ -35,38 +37,42 @@ export function applyRepel(
       targetPositions[i3 + 1] = currentPositions[i3 + 1] + ny * force;
       targetPositions[i3 + 2] = currentPositions[i3 + 2] + nz * force;
     } else {
-      // Spring back to base
-      targetPositions[i3] = basePositions[i3];
-      targetPositions[i3 + 1] = basePositions[i3 + 1];
-      targetPositions[i3 + 2] = basePositions[i3 + 2];
+      // Gentle spring back to base (not instant snap)
+      targetPositions[i3] += (basePositions[i3] - targetPositions[i3]) * 0.15;
+      targetPositions[i3 + 1] += (basePositions[i3 + 1] - targetPositions[i3 + 1]) * 0.15;
+      targetPositions[i3 + 2] += (basePositions[i3 + 2] - targetPositions[i3 + 2]) * 0.15;
     }
   }
 }
 
 /**
- * Collapse all particles to origin (or category centroids if provided).
+ * Gradually pull particles toward category centroids while keeping cluster shape.
+ * Particles move 75% toward their centroid, preserving relative positions.
  */
 export function applyCollapse(
   targetPositions: Float32Array,
   count: number,
   centroids?: Map<number, [number, number, number]>,
-  categoryIndices?: Int32Array
+  categoryIndices?: Int32Array,
+  basePositions?: Float32Array
 ) {
+  const pull = 0.75; // How far toward centroid (0=stay, 1=merge)
   for (let i = 0; i < count; i++) {
     const i3 = i * 3;
-    if (centroids && categoryIndices) {
+    if (centroids && categoryIndices && basePositions) {
       const cat = categoryIndices[i];
       const c = centroids.get(cat);
       if (c) {
-        targetPositions[i3] = c[0];
-        targetPositions[i3 + 1] = c[1];
-        targetPositions[i3 + 2] = c[2];
+        // Lerp from base position toward centroid, keeping some spread
+        targetPositions[i3] = basePositions[i3] + (c[0] - basePositions[i3]) * pull;
+        targetPositions[i3 + 1] = basePositions[i3 + 1] + (c[1] - basePositions[i3 + 1]) * pull;
+        targetPositions[i3 + 2] = basePositions[i3 + 2] + (c[2] - basePositions[i3 + 2]) * pull;
         continue;
       }
     }
-    targetPositions[i3] = 0;
-    targetPositions[i3 + 1] = 0;
-    targetPositions[i3 + 2] = 0;
+    targetPositions[i3] *= 0.25;
+    targetPositions[i3 + 1] *= 0.25;
+    targetPositions[i3 + 2] *= 0.25;
   }
 }
 

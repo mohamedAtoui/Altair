@@ -1,10 +1,10 @@
-// ── Topologies of Thoughts — Onboarding Overlay ─────────────────────────
+// ── LATENT SPACE — Onboarding Overlay ───────────────────────────────
 import React, { useState, useEffect, useCallback } from 'react';
 import { useHandStore } from '../../stores/useHandStore';
 import { useAppStore } from '../../stores/useAppStore';
 import { Gesture } from '../../types/index';
 
-const STORAGE_KEY = 'nebula-onboarding-complete';
+const STORAGE_KEY = 'latentspace-onboarding-complete';
 
 interface OnboardingStep {
   title: string;
@@ -23,29 +23,29 @@ const STEPS: OnboardingStep[] = [
     animationClass: 'wave',
   },
   {
-    title: 'Push particles away',
-    description: 'Move your open hand near the particle cloud to repel them',
+    title: 'Push vectors apart',
+    description: 'Move your open hand near the embedding cloud to see structure',
     gesture: Gesture.OpenHand,
     icon: '\u270B',
     animationClass: 'push',
   },
   {
-    title: 'Pinch to select',
-    description: 'Bring your thumb and index finger together to select a data point',
+    title: 'Pinch to inspect',
+    description: 'Pinch to select an embedding and see its nearest neighbors',
     gesture: Gesture.Pinch,
     icon: '\uD83E\uDD0F',
     animationClass: 'pinch',
   },
   {
-    title: 'Point to highlight',
-    description: 'Point your index finger to highlight a cluster of related points',
+    title: 'Point to isolate',
+    description: 'Point your index finger to isolate a semantic cluster',
     gesture: Gesture.Point,
     icon: '\uD83D\uDC46',
     animationClass: 'point',
   },
   {
-    title: 'Fist to collapse',
-    description: 'Make a fist to pull all particles toward your hand position',
+    title: 'Fist to compress',
+    description: 'Make a fist to compress embeddings to cluster centroids',
     gesture: Gesture.Fist,
     icon: '\u270A',
     animationClass: 'fist',
@@ -90,14 +90,12 @@ export const OnboardingOverlay: React.FC = () => {
   const currentGesture = useHandStore((s) => s.currentGesture);
 
   const [step, setStep] = useState(0);
-  const [visible, setVisible] = useState(false);
+  const [visible, setVisible] = useState(() => localStorage.getItem(STORAGE_KEY) !== "true");
 
   useEffect(() => {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored === 'true') {
       setOnboardingComplete(true);
-    } else {
-      setVisible(true);
     }
   }, [setOnboardingComplete]);
 
@@ -110,6 +108,13 @@ export const OnboardingOverlay: React.FC = () => {
       document.head.removeChild(styleEl);
     };
   }, [visible]);
+
+  const handleComplete = useCallback(() => {
+    setVisible(false);
+    setOnboardingComplete(true);
+    localStorage.setItem(STORAGE_KEY, 'true');
+  }, [setOnboardingComplete]);
+
 
   useEffect(() => {
     if (!visible || step >= STEPS.length) return;
@@ -124,13 +129,8 @@ export const OnboardingOverlay: React.FC = () => {
       }, 800);
       return () => clearTimeout(timer);
     }
-  }, [currentGesture, step, visible]);
+  }, [currentGesture, step, visible, handleComplete]);
 
-  const handleComplete = useCallback(() => {
-    setVisible(false);
-    setOnboardingComplete(true);
-    localStorage.setItem(STORAGE_KEY, 'true');
-  }, [setOnboardingComplete]);
 
   const handleSkip = useCallback(() => {
     handleComplete();

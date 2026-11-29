@@ -1,16 +1,18 @@
-// ── Topologies of Thoughts — Overlay Panel ──────────────────────────────
+// ── LATENT SPACE — Overlay Panel ─────────────────────────────────────
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useAppStore } from '../../stores/useAppStore';
 import { useDataStore } from '../../stores/useDataStore';
+import { useMLStore } from '../../stores/useMLStore';
 import { DEMO_DATASETS } from '../../lib/demoDatasets';
-import { PANEL_WIDTH, PANEL_COLLAPSED_WIDTH } from '../../constants/index';
+import { PANEL_WIDTH } from '../../constants/index';
 import { MappingControls } from './MappingControls';
 import { FilterPanel } from './FilterPanel';
 import { DataStats } from './DataStats';
 import type { DataRow } from '../../types/index';
+import type { MLDataset } from '../../types/ml';
 
 const KEYFRAMES = `
-@keyframes nebula-panel-slide-in {
+@keyframes ls-panel-slide-in {
   0% { transform: translateX(-100%); }
   100% { transform: translateX(0); }
 }
@@ -19,24 +21,35 @@ const KEYFRAMES = `
 interface OverlayPanelProps {
   onFileUpload: (file: File) => void;
   onDemoLoad: (rows: DataRow[]) => void;
+  onMLLoad: (dataset: MLDataset) => void;
+  onShowExportGuide: () => void;
 }
 
 export const OverlayPanel: React.FC<OverlayPanelProps> = ({
   onFileUpload,
   onDemoLoad,
+  onMLLoad,
+  onShowExportGuide,
 }) => {
   const isPanelCollapsed = useAppStore((s) => s.isPanelCollapsed);
   const togglePanel = useAppStore((s) => s.togglePanel);
   const columns = useDataStore((s) => s.columns);
+  const mlMetadata = useMLStore((s) => s.mlMetadata);
+  const datasetType = useMLStore((s) => s.datasetType);
+  const currentLayer = useMLStore((s) => s.currentLayer);
+  const currentHead = useMLStore((s) => s.currentHead);
+  const totalLayers = useMLStore((s) => s.totalLayers);
+  const totalHeads = useMLStore((s) => s.totalHeads);
+  const currentEpoch = useMLStore((s) => s.currentEpoch);
+  const totalEpochs = useMLStore((s) => s.totalEpochs);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragOver, setIsDragOver] = useState(false);
-  const [mounted, setMounted] = useState(false);
+  const mounted = true;
 
   useEffect(() => {
     const styleEl = document.createElement('style');
     styleEl.textContent = KEYFRAMES;
     document.head.appendChild(styleEl);
-    setMounted(true);
     return () => {
       document.head.removeChild(styleEl);
     };
@@ -55,7 +68,7 @@ export const OverlayPanel: React.FC<OverlayPanelProps> = ({
       e.preventDefault();
       setIsDragOver(false);
       const file = e.dataTransfer.files?.[0];
-      if (file && file.name.endsWith('.csv')) {
+      if (file && (file.name.endsWith('.csv') || file.name.endsWith('.json'))) {
         onFileUpload(file);
       }
     },
@@ -77,11 +90,15 @@ export const OverlayPanel: React.FC<OverlayPanelProps> = ({
       if (!id) return;
       const dataset = DEMO_DATASETS.find((d) => d.id === id);
       if (dataset) {
-        onDemoLoad(dataset.generate());
+        if (dataset.isML && dataset.generateML) {
+          onMLLoad(dataset.generateML());
+        } else {
+          onDemoLoad(dataset.generate());
+        }
       }
       e.target.value = '';
     },
-    [onDemoLoad],
+    [onDemoLoad, onMLLoad],
   );
 
   if (isPanelCollapsed) {
@@ -151,7 +168,7 @@ export const OverlayPanel: React.FC<OverlayPanelProps> = ({
         padding: 16,
         backdropFilter: 'blur(12px)',
         animation: mounted
-          ? 'nebula-panel-slide-in 300ms cubic-bezier(0.16, 1, 0.3, 1) both'
+          ? 'ls-panel-slide-in 300ms cubic-bezier(0.16, 1, 0.3, 1) both'
           : 'none',
         scrollbarWidth: 'thin',
         scrollbarColor: 'rgba(255,255,255,0.08) transparent',
@@ -206,6 +223,37 @@ export const OverlayPanel: React.FC<OverlayPanelProps> = ({
         </button>
       </div>
 
+      {/* ML Metadata */}
+      {mlMetadata && (
+        <div style={{ marginBottom: 12 }}>
+          {mlMetadata.name && (
+            <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.85)', marginBottom: 4 }}>
+              {mlMetadata.name}
+            </div>
+          )}
+          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)', display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {datasetType && <span style={{ color: '#00e5ff' }}>{datasetType}</span>}
+            {mlMetadata.dimensions && <span>{mlMetadata.dimensions}d</span>}
+            {mlMetadata.pointCount && <span>{mlMetadata.pointCount} points</span>}
+          </div>
+
+          {/* Layer/Head selector for attention */}
+          {datasetType === 'attention' && totalLayers > 0 && (
+            <div style={{ marginTop: 8, fontSize: 9, color: 'rgba(255,255,255,0.5)' }}>
+              <span>Layer {currentLayer + 1}/{totalLayers}</span>
+              <span style={{ marginLeft: 12 }}>Head {currentHead + 1}/{totalHeads}</span>
+            </div>
+          )}
+
+          {/* Epoch for training */}
+          {datasetType === 'training' && totalEpochs > 0 && (
+            <div style={{ marginTop: 8, fontSize: 9, color: 'rgba(255,255,255,0.5)' }}>
+              <span>Epoch {currentEpoch + 1}/{totalEpochs}</span>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* File upload */}
       <div
         onClick={() => fileInputRef.current?.click()}
@@ -228,7 +276,7 @@ export const OverlayPanel: React.FC<OverlayPanelProps> = ({
         <input
           ref={fileInputRef}
           type="file"
-          accept=".csv"
+          accept=".csv,.json"
           onChange={handleFileChange}
           style={{ display: 'none' }}
         />
@@ -254,7 +302,7 @@ export const OverlayPanel: React.FC<OverlayPanelProps> = ({
             marginTop: 4,
           }}
         >
-          Drop .csv or click to upload
+          Drop .csv or .json to upload
         </div>
       </div>
 
@@ -271,7 +319,7 @@ export const OverlayPanel: React.FC<OverlayPanelProps> = ({
             display: 'block',
           }}
         >
-          Load Demo
+          ML Demos
         </label>
         <select
           style={selectStyle}
@@ -283,11 +331,31 @@ export const OverlayPanel: React.FC<OverlayPanelProps> = ({
           </option>
           {DEMO_DATASETS.map((d) => (
             <option key={d.id} value={d.id}>
-              {d.name} ({d.rowCount} rows)
+              {d.name} ({d.rowCount} pts)
             </option>
           ))}
         </select>
       </div>
+
+      {/* Export Guide button */}
+      <button
+        onClick={onShowExportGuide}
+        style={{
+          width: '100%',
+          padding: '6px 8px',
+          fontSize: 9,
+          color: 'rgba(255,255,255,0.5)',
+          background: 'transparent',
+          border: '1px solid rgba(255,255,255,0.1)',
+          cursor: 'pointer',
+          fontFamily: "'JetBrains Mono', 'SF Mono', monospace",
+          textTransform: 'uppercase',
+          letterSpacing: '1px',
+          marginBottom: 12,
+        }}
+      >
+        Export from Python
+      </button>
 
       {/* Divider */}
       {columns.length > 0 && (

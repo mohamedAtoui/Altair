@@ -125,9 +125,9 @@ export class GestureClassifier {
     const vx = dx / dt;
     const vy = dy / dt;
 
-    // Must be primarily horizontal
+    // Must be very clearly horizontal (deliberate swipe)
     if (Math.abs(vx) < SWIPE_VELOCITY_THRESHOLD) return null;
-    if (Math.abs(vy) > Math.abs(vx) * 0.7) return null;
+    if (Math.abs(vy) > Math.abs(vx) * 0.35) return null;
 
     this.lastSwipeTime = now;
     this.palmHistory = [];

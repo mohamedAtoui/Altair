@@ -108,6 +108,8 @@ export const useParticleStore = create<ParticleState & ParticleActions>(
         colors,
         sizes,
         scales,
+        selectedIndex: null,
+        highlightedCluster: null,
       });
     },
 

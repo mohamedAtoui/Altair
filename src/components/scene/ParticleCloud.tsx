@@ -1,6 +1,6 @@
-import { useRef, useMemo } from 'react';
+import { useRef, useMemo, useLayoutEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { InstancedMesh, Object3D, Color } from 'three';
+import { InstancedMesh, InstancedBufferAttribute, Object3D, Color } from 'three';
 import { useParticleStore } from '../../stores/useParticleStore';
 import { useGraphStore } from '../../stores/useGraphStore';
 
@@ -13,6 +13,15 @@ export function ParticleCloud() {
   const pulseRef = useRef(0);
 
   const maxCount = useMemo(() => Math.max(count, 1000), [count]);
+
+  useLayoutEffect(() => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+    // Allocate before the first draw so Three compiles the instance-color shader.
+    mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(maxCount * 3).fill(1), 3);
+    const material = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    material.forEach((entry) => { entry.needsUpdate = true; });
+  }, [maxCount]);
 
   useFrame((_, delta) => {
     const mesh = meshRef.current;
@@ -31,8 +40,8 @@ export function ParticleCloud() {
       const i3 = i * 3;
       let s = sizes[i] * (scales[i] ?? 1);
 
-      // Hub node gets 3x size with pulsing in centralized mode
-      if (topologyMode === 'centralized' && i === hubNodeIndex) {
+      // Hub node gets 3x size with pulsing in hubs mode
+      if (topologyMode === 'hubs' && i === hubNodeIndex) {
         s *= 3 * hubPulse;
       }
 
@@ -57,15 +66,11 @@ export function ParticleCloud() {
   return (
     <instancedMesh ref={meshRef} args={[undefined, undefined, maxCount]} frustumCulled={false}>
       <icosahedronGeometry args={[1, 2]} />
-      <meshStandardMaterial
-        vertexColors
-        emissive="#ffffff"
-        emissiveIntensity={2.0}
+      <meshBasicMaterial
         transparent
-        opacity={0.9}
+        opacity={0.92}
         depthWrite={false}
-        roughness={0.3}
-        metalness={0.1}
+        toneMapped={false}
       />
     </instancedMesh>
   );

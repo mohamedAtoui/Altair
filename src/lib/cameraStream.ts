@@ -17,6 +17,7 @@ export async function checkCameraPermission(): Promise<CameraPermission> {
 /** Request camera — call this directly from a click handler for gesture-context. */
 export async function acquireCameraStream(): Promise<MediaStream> {
   if (_stream && _stream.active) return _stream;
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error('Camera unavailable. Continue with mouse and keyboard controls.');
   _stream = await navigator.mediaDevices.getUserMedia({
     video: { width: WEBCAM_WIDTH, height: WEBCAM_HEIGHT, facingMode: 'user' },
   });

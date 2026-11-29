@@ -43,7 +43,7 @@ export function HandCursor() {
 
     // Visibility
     const targetOpacity = isHandDetected ? 0.4 : 0;
-    const mat = mesh.material as any;
+    const mat = mesh.material as import("three").MeshBasicMaterial;
     if (mat) {
       mat.opacity += (targetOpacity - mat.opacity) * 0.1;
     }

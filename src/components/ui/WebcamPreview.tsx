@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/dataValidation';
 import { useRef, useEffect, useState, useCallback } from 'react';
 import { useHandStore } from '../../stores/useHandStore';
 import { useAppStore } from '../../stores/useAppStore';
@@ -101,13 +102,13 @@ export function WebcamPreview({ videoRef }: WebcamPreviewProps) {
       await acquireCameraStream();
       // Now activate hand tracking — hook will pick up the pre-acquired stream
       setHandTrackingActive(true);
-    } catch (err: any) {
+    } catch (err) {
       console.error('[NEBULA] Camera permission failed:', err);
       useAppStore.getState().setHandTrackingStatus('error');
-      if (err.name === 'NotAllowedError') {
+      if (err instanceof Error && err.name === 'NotAllowedError') {
         setPermDenied(true);
       } else {
-        setStartError(`Camera error: ${err.message}`);
+        setStartError(`Camera error: ${errorMessage(err)}`);
       }
     }
   }, [setHandTrackingActive]);
@@ -129,7 +130,7 @@ export function WebcamPreview({ videoRef }: WebcamPreviewProps) {
   if (!isActive && status !== 'initializing') {
     return (
       <div style={{ ...baseStyle, display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-end' }}>
-        <div
+        <button type="button"
           onClick={handleStartCamera}
           style={{
             display: 'flex',
@@ -143,10 +144,10 @@ export function WebcamPreview({ videoRef }: WebcamPreviewProps) {
             transition: 'border-color 200ms ease',
           }}
           onMouseEnter={(e) => {
-            if (!permDenied) (e.currentTarget as HTMLDivElement).style.borderColor = '#00ffa3';
+            if (!permDenied) (e.currentTarget as HTMLButtonElement).style.borderColor = '#00ffa3';
           }}
           onMouseLeave={(e) => {
-            if (!permDenied) (e.currentTarget as HTMLDivElement).style.borderColor = 'rgba(255,255,255,0.15)';
+            if (!permDenied) (e.currentTarget as HTMLButtonElement).style.borderColor = 'rgba(255,255,255,0.15)';
           }}
           title="Enable hand tracking camera"
         >
@@ -166,7 +167,7 @@ export function WebcamPreview({ videoRef }: WebcamPreviewProps) {
           <span style={{ fontSize: 10, color: permDenied ? '#ff5555' : '#00ffa3', textTransform: 'uppercase', letterSpacing: '1px' }}>
             {permDenied ? 'Camera Blocked' : 'Start Camera'}
           </span>
-        </div>
+        </button>
         {permDenied && (
           <div
             style={{
@@ -180,13 +181,13 @@ export function WebcamPreview({ videoRef }: WebcamPreviewProps) {
             }}
           >
             <div style={{ color: '#ff5555', marginBottom: 6, fontWeight: 500 }}>
-              Camera permission denied
+              Camera blocked — mouse and keyboard still work
             </div>
             <div style={{ marginBottom: 6 }}>
               Click the <span style={{ color: '#fff' }}>lock icon</span> (or camera icon) in your browser's address bar, then set Camera to <span style={{ color: '#00ffa3' }}>Allow</span>.
             </div>
             <div style={{ color: 'rgba(255,255,255,0.35)' }}>
-              Then click Start Camera again.
+              You can keep exploring without a camera, or retry after changing the permission.
             </div>
           </div>
         )}
@@ -251,7 +252,7 @@ export function WebcamPreview({ videoRef }: WebcamPreviewProps) {
           gap: 4,
         }}
       >
-        <div
+        <button type="button"
           onClick={handleToggleMinimize}
           style={{
             width: 40,
@@ -280,8 +281,8 @@ export function WebcamPreview({ videoRef }: WebcamPreviewProps) {
             <path d="M23 7l-7 5 7 5V7z" />
             <rect x="1" y="5" width="15" height="14" rx="0" ry="0" />
           </svg>
-        </div>
-        <div
+        </button>
+        <button type="button"
           onClick={handleStopCamera}
           style={{
             width: 40,
@@ -300,7 +301,7 @@ export function WebcamPreview({ videoRef }: WebcamPreviewProps) {
           <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
             <rect x="6" y="6" width="12" height="12" />
           </svg>
-        </div>
+        </button>
       </div>
     );
   }
@@ -340,7 +341,7 @@ export function WebcamPreview({ videoRef }: WebcamPreviewProps) {
         <CornerBrackets />
       </div>
       {/* Stop button below preview */}
-      <div
+      <button type="button"
         onClick={handleStopCamera}
         style={{
           display: 'flex',
@@ -359,10 +360,10 @@ export function WebcamPreview({ videoRef }: WebcamPreviewProps) {
           transition: 'color 150ms ease',
         }}
         onMouseEnter={(e) => {
-          (e.currentTarget as HTMLDivElement).style.color = '#ff5555';
+          (e.currentTarget as HTMLButtonElement).style.color = '#ff5555';
         }}
         onMouseLeave={(e) => {
-          (e.currentTarget as HTMLDivElement).style.color = 'rgba(255,255,255,0.4)';
+          (e.currentTarget as HTMLButtonElement).style.color = 'rgba(255,255,255,0.4)';
         }}
         title="Stop hand tracking"
       >
@@ -370,7 +371,7 @@ export function WebcamPreview({ videoRef }: WebcamPreviewProps) {
           <rect x="6" y="6" width="12" height="12" />
         </svg>
         Stop Camera
-      </div>
+      </button>
     </div>
   );
 }

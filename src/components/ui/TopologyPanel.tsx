@@ -2,39 +2,51 @@ import { useCallback, useMemo } from 'react';
 import { useGraphStore } from '../../stores/useGraphStore';
 import { useParticleStore } from '../../stores/useParticleStore';
 import { useDataStore } from '../../stores/useDataStore';
+import { useMLStore } from '../../stores/useMLStore';
 import {
-  computeCentralizedLayout,
-  computeDecentralizedLayout,
-  computeDistributedLayout,
+  computeHubsLayout,
+  computeClustersLayout,
+  computeSimilarityLayout,
 } from '../../lib/layoutEngine';
+import { computeAttentionLayout } from '../../lib/attentionLayout';
+import { attentionToDataRows } from '../../lib/mlDataLoader';
 import { computeTopologyColors } from '../../lib/dataProcessing';
 import type { TopologyMode, TopologyModeConfig } from '../../types/index';
 import { TOPOLOGY_PANEL_WIDTH, TOPOLOGY_TRANSITION_MS } from '../../constants/index';
+import { EMBEDDING_CLUSTER_COLORS } from '../../lib/mlColorSchemes';
 import { schemeTableau10 } from 'd3-scale-chromatic';
 
-const TOPOLOGY_MODES: TopologyModeConfig[] = [
+const BASE_TOPOLOGY_MODES: TopologyModeConfig[] = [
   {
-    id: 'centralized',
-    name: 'Centralized',
-    description: 'Hub-and-spoke — one central node connects to all others',
+    id: 'hubs',
+    name: 'Hubs',
+    description: 'Hub view — an artificial arrangement around a well-connected point',
     diagramNodes: [[50, 50], [20, 20], [80, 20], [20, 80], [80, 80], [50, 15], [50, 85]],
     diagramEdges: [[0, 1], [0, 2], [0, 3], [0, 4], [0, 5], [0, 6]],
   },
   {
-    id: 'decentralized',
-    name: 'Decentralized',
-    description: 'Clustered — dense local groups with sparse bridges',
+    id: 'clusters',
+    name: 'Clusters',
+    description: 'Category groups — supplied labels, with artificial spacing and sparse bridges',
     diagramNodes: [[25, 30], [35, 20], [20, 45], [70, 55], [80, 70], [75, 40]],
     diagramEdges: [[0, 1], [0, 2], [1, 2], [3, 4], [3, 5], [4, 5], [2, 5]],
   },
   {
-    id: 'distributed',
-    name: 'Distributed',
-    description: 'k-NN network — each node connected to nearest neighbors',
+    id: 'similarity',
+    name: 'Similarity',
+    description: '3D proximity — k-NN connections in the displayed projection',
     diagramNodes: [[30, 20], [70, 20], [50, 50], [30, 80], [70, 80], [15, 50], [85, 50]],
     diagramEdges: [[0, 1], [0, 2], [1, 2], [2, 3], [2, 4], [3, 4], [0, 5], [1, 6], [3, 5], [4, 6]],
   },
 ];
+
+const ATTENTION_MODE: TopologyModeConfig = {
+  id: 'attention',
+  name: 'Attention',
+  description: 'Attention flow — token connections weighted by attention scores',
+  diagramNodes: [[50, 15], [85, 35], [85, 65], [50, 85], [15, 65], [15, 35]],
+  diagramEdges: [[0, 1], [0, 3], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0], [0, 2], [1, 4]],
+};
 
 function TopologyDiagram({ mode, isActive }: { mode: TopologyModeConfig; isActive: boolean }) {
   const accentColor = isActive ? '#00ffa3' : 'rgba(255,255,255,0.3)';
@@ -63,7 +75,7 @@ function TopologyDiagram({ mode, isActive }: { mode: TopologyModeConfig; isActiv
           key={i}
           cx={x}
           cy={y}
-          r={i === 0 && mode.id === 'centralized' ? 5 : 3}
+          r={i === 0 && mode.id === 'hubs' ? 5 : 3}
           fill={nodeColor}
           opacity={isActive ? 1 : 0.5}
         />
@@ -78,10 +90,19 @@ export function TopologyPanel() {
   const toggleEdges = useGraphStore((s) => s.toggleEdges);
   const showLabels = useGraphStore((s) => s.showLabels);
   const toggleLabels = useGraphStore((s) => s.toggleLabels);
+  const datasetType = useMLStore((s) => s.datasetType);
+
+  // Include attention mode only when we have attention data
+  const topologyModes = useMemo(() => {
+    if (datasetType === 'attention') {
+      return [...BASE_TOPOLOGY_MODES, ATTENTION_MODE];
+    }
+    return BASE_TOPOLOGY_MODES;
+  }, [datasetType]);
 
   const currentMode = useMemo(
-    () => TOPOLOGY_MODES.find((m) => m.id === topologyMode) ?? TOPOLOGY_MODES[2],
-    [topologyMode]
+    () => topologyModes.find((m) => m.id === topologyMode) ?? topologyModes[2],
+    [topologyMode, topologyModes]
   );
 
   const handleModeChange = useCallback(
@@ -89,6 +110,7 @@ export function TopologyPanel() {
       const particle = useParticleStore.getState();
       const dataStore = useDataStore.getState();
       const graphStore = useGraphStore.getState();
+      const mlStore = useMLStore.getState();
 
       if (particle.count === 0) return;
 
@@ -97,7 +119,9 @@ export function TopologyPanel() {
       // Get category info
       const colorCol = dataStore.columns.find((c) => c.name === dataStore.mapping.colorColumn);
       const categoryNames = colorCol?.categories ?? [];
-      const categoryColors = schemeTableau10.slice(0, categoryNames.length) as unknown as string[];
+      const categoryColors = mlStore.datasetType
+        ? EMBEDDING_CLUSTER_COLORS.slice(0, categoryNames.length)
+        : (schemeTableau10.slice(0, categoryNames.length) as unknown as string[]);
 
       // Build category indices
       const catMap = new Map((categoryNames).map((c, i) => [c, i]));
@@ -107,7 +131,6 @@ export function TopologyPanel() {
         catIndices[i] = catMap.get(val) ?? 0;
       }
 
-      // Labels for edge labels
       const labelCol = dataStore.mapping.labelColumn;
       const labels = labelCol ? dataStore.rows.map((r) => String(r[labelCol] ?? '')) : undefined;
 
@@ -118,15 +141,15 @@ export function TopologyPanel() {
       let newEdges = graphStore.edges;
 
       switch (mode) {
-        case 'centralized': {
-          const result = computeCentralizedLayout(basePositions, count, graphStore.edges);
+        case 'hubs': {
+          const result = computeHubsLayout(basePositions, count, graphStore.edges);
           newPositions = result.positions;
           newEdges = result.edges;
           useGraphStore.setState({ hubNodeIndex: result.hubIndex });
           break;
         }
-        case 'decentralized': {
-          const result = computeDecentralizedLayout(
+        case 'clusters': {
+          const result = computeClustersLayout(
             basePositions, count, catIndices, categoryNames, categoryColors
           );
           newPositions = result.positions;
@@ -134,9 +157,20 @@ export function TopologyPanel() {
           useGraphStore.setState({ clusterLabels: result.clusterLabels });
           break;
         }
-        case 'distributed':
+        case 'attention': {
+          if (mlStore.attentionData) {
+            const { edges } = attentionToDataRows(mlStore.attentionData, mlStore.currentLayer, mlStore.currentHead);
+            const result = computeAttentionLayout(count, edges);
+            newPositions = result.positions;
+            newEdges = result.edges;
+          } else {
+            newPositions = new Float32Array(basePositions);
+          }
+          break;
+        }
+        case 'similarity':
         default: {
-          const result = computeDistributedLayout(basePositions, count, 4, labels);
+          const result = computeSimilarityLayout(basePositions, count, 4, labels);
           newPositions = result.positions;
           newEdges = result.edges;
           useGraphStore.setState({ edgeLabels: result.edgeLabels });
@@ -147,7 +181,7 @@ export function TopologyPanel() {
       // Topology colors
       const topologyColors = computeTopologyColors(
         count, mode,
-        mode === 'centralized' ? useGraphStore.getState().hubNodeIndex : null,
+        mode === 'hubs' ? useGraphStore.getState().hubNodeIndex : null,
         catIndices,
       );
 
@@ -160,7 +194,6 @@ export function TopologyPanel() {
         colors[i] = topologyColors[i];
       }
 
-      // Commit after transition
       setTimeout(() => {
         useParticleStore.getState().commitPositions();
       }, TOPOLOGY_TRANSITION_MS);
@@ -262,10 +295,13 @@ export function TopologyPanel() {
 
       {/* Mode list */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 16 }}>
-        {TOPOLOGY_MODES.map((mode) => {
+        {topologyModes.map((mode) => {
           const isActive = mode.id === topologyMode;
           return (
-            <div
+            <button
+              type="button"
+              aria-pressed={isActive}
+              aria-label={`${mode.name} layout`}
               key={mode.id}
               onClick={() => handleModeChange(mode.id)}
               style={{
@@ -295,7 +331,7 @@ export function TopologyPanel() {
                   {mode.name}
                 </div>
               </div>
-            </div>
+            </button>
           );
         })}
       </div>
@@ -304,19 +340,19 @@ export function TopologyPanel() {
       <div style={{ height: 1, background: 'rgba(255,255,255,0.08)', margin: '8px 0 12px' }} />
 
       {/* Toggle switches */}
-      <div onClick={toggleEdges} style={toggleStyle}>
+      <button type="button" aria-pressed={showEdges} onClick={toggleEdges} style={{...toggleStyle, width: "100%", background: "transparent"}}>
         <span>Show Edges</span>
         <div style={switchStyle(showEdges)}>
           <div style={switchDotStyle(showEdges)} />
         </div>
-      </div>
+      </button>
 
-      <div onClick={toggleLabels} style={toggleStyle}>
+      <button type="button" aria-pressed={showLabels} onClick={toggleLabels} style={{...toggleStyle, width: "100%", background: "transparent"}}>
         <span>Show Labels</span>
         <div style={switchStyle(showLabels)}>
           <div style={switchDotStyle(showLabels)} />
         </div>
-      </div>
+      </button>
     </div>
   );
 }

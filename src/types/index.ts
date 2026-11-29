@@ -1,4 +1,4 @@
-// ── Topologies of Thoughts — Shared Types ──────────────────────────
+// ── LATENT SPACE — Shared Types ─────────────────────────────────────
 
 /** Recognised hand‑gesture states. */
 export const Gesture = {
@@ -13,7 +13,7 @@ export const Gesture = {
 export type Gesture = (typeof Gesture)[keyof typeof Gesture];
 
 /** A single row of imported data (every cell is either a string or a number). */
-export type DataRow = Record<string, string | number>;
+export type DataRow = Record<string, string | number | boolean | null>;
 
 /** High‑level classification of a data column. */
 export type ColumnType = 'numeric' | 'categorical' | 'text';
@@ -118,7 +118,7 @@ export interface EdgeLabel {
 }
 
 /** Available topology layout modes. */
-export type TopologyMode = 'centralized' | 'decentralized' | 'distributed';
+export type TopologyMode = 'hubs' | 'clusters' | 'similarity' | 'attention';
 
 /** Configuration for a topology mode's display in the panel. */
 export interface TopologyModeConfig {

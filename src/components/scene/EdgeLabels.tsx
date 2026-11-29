@@ -1,4 +1,4 @@
-import { useRef, useMemo } from 'react';
+import { useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Text } from '@react-three/drei';
 import { Vector3 } from 'three';
@@ -19,15 +19,19 @@ export function EdgeLabels() {
   const topologyMode = useGraphStore((s) => s.topologyMode);
   const edgeLabels = useGraphStore((s) => s.edgeLabels);
   const showLabels = useGraphStore((s) => s.showLabels);
-  const visibleRef = useRef<VisibleLabel[]>([]);
+  const [visibleLabels, setVisibleLabels] = useState<VisibleLabel[]>([]);
+  const frameCountRef = useRef(0);
 
   const { camera } = useThree();
 
   useFrame(() => {
-    if (topologyMode !== 'distributed' || !showLabels || edgeLabels.length === 0) {
-      visibleRef.current = [];
+    if (topologyMode !== 'similarity' || !showLabels || edgeLabels.length === 0) {
       return;
     }
+
+    // Throttle: recalculate every 3rd frame
+    frameCountRef.current++;
+    if (frameCountRef.current % 6 !== 0) return;
 
     const { currentPositions } = useParticleStore.getState();
     const camPos = camera.position;
@@ -56,19 +60,19 @@ export function EdgeLabels() {
     candidates.sort((a, b) => a.dist - b.dist);
     const visible = candidates.slice(0, MAX_VISIBLE_LABELS);
 
-    visibleRef.current = visible.map((v) => ({
+    setVisibleLabels(visible.map((v) => ({
       key: `${v.label.source}-${v.label.target}`,
       text: v.label.text,
       position: v.midpoint,
       opacity: Math.max(0.1, Math.min(0.7, 1 - v.dist / 20)),
-    }));
+    })));
   });
 
-  if (topologyMode !== 'distributed' || !showLabels) return null;
+  if (topologyMode !== 'similarity' || !showLabels) return null;
 
   return (
     <group>
-      {visibleRef.current.map((v) => (
+      {visibleLabels.map((v) => (
         <Text
           key={v.key}
           position={v.position}
