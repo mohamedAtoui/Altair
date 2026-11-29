@@ -1,5 +1,7 @@
 # Altair / Latent Space
 
+[Open the demo](https://mohamedatoui.github.io/Altair/)
+
 A browser workspace for exploring tabular data, vectors, and attention-shaped
 matrices in 3D. Upload CSV or JSON, inspect individual rows, and switch layouts.
 Mouse and keyboard controls work immediately; camera gestures are optional.
