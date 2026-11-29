@@ -236,7 +236,7 @@ function App() {
       {showExportGuide && <ExportGuide onClose={() => setShowExportGuide(false)} />}
 
       {/* Hidden video for MediaPipe hand tracking */}
-      <video
+      <video aria-hidden="true"
         ref={videoRef}
         style={{ position: 'absolute', width: 0, height: 0, opacity: 0, pointerEvents: 'none' }}
         autoPlay
