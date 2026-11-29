@@ -13,7 +13,7 @@ export const Gesture = {
 export type Gesture = (typeof Gesture)[keyof typeof Gesture];
 
 /** A single row of imported data (every cell is either a string or a number). */
-export type DataRow = Record<string, string | number>;
+export type DataRow = Record<string, string | number | boolean | null>;
 
 /** High‑level classification of a data column. */
 export type ColumnType = 'numeric' | 'categorical' | 'text';

@@ -1,7 +1,6 @@
 import {
   REPEL_RADIUS,
   REPEL_STRENGTH,
-  COLLAPSE_SPEED,
   DAMP_LAMBDA,
 } from '../constants/index';
 

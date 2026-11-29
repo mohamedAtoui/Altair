@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import Papa from 'papaparse';
+import { validateRows, validateFileSize, errorMessage } from '../lib/dataValidation';
 import { useDataStore } from '../stores/useDataStore';
 import { useParticleStore } from '../stores/useParticleStore';
 import { useAppStore } from '../stores/useAppStore';
@@ -35,6 +36,9 @@ export function useDataLoader() {
   const processData = useCallback(
     async (rows: DataRow[], mappingOverride?: Partial<DataMapping>, preReducedPositions?: number[][] | null) => {
       try {
+        validateRows(rows);
+        setUmapEmbedding(null);
+        setEdgeLabels([]);
         setMode('loading');
         setProcessingProgress(0);
 
@@ -57,7 +61,7 @@ export function useDataLoader() {
               const min = col.min ?? 0;
               const max = col.max ?? 1;
               const range = max - min || 1;
-              return (v - min) / range;
+              return Number.isFinite(v) ? (v - min) / range : 0;
             })
           );
 
@@ -119,8 +123,8 @@ export function useDataLoader() {
         setMode('exploring');
 
         return { categoryIndices };
-      } catch (err: any) {
-        setError(`Data processing failed: ${err.message}`);
+      } catch (err) {
+        setError(`Data processing failed: ${errorMessage(err)}`);
         setMode('idle');
         return null;
       }
@@ -130,12 +134,18 @@ export function useDataLoader() {
 
   const loadCsv = useCallback(
     async (file: File) => {
+      try { validateFileSize(file.size); } catch (error) { setError(errorMessage(error)); return; }
       return new Promise<void>((resolve, reject) => {
         Papa.parse(file, {
           header: true,
           dynamicTyping: true,
           skipEmptyLines: true,
           complete: async (result) => {
+            if (result.meta.renamedHeaders && Object.keys(result.meta.renamedHeaders).length) {
+              setError("CSV column names must be unique.");
+              reject(new Error("Duplicate CSV headers"));
+              return;
+            }
             if (result.errors.length > 0) {
               setError(`CSV parse errors: ${result.errors[0].message}`);
               reject(result.errors[0]);
@@ -146,7 +156,7 @@ export function useDataLoader() {
             resolve();
           },
           error: (err) => {
-            setError(`CSV parse failed: ${err.message}`);
+            setError(`CSV parse failed: ${errorMessage(err)}`);
             reject(err);
           },
         });
@@ -273,8 +283,8 @@ export function useDataLoader() {
             break;
           }
         }
-      } catch (err: any) {
-        setError(`ML data loading failed: ${err.message}`);
+      } catch (err) {
+        setError(`ML data loading failed: ${errorMessage(err)}`);
       }
     },
     [processData, setError, setEdges]
@@ -283,12 +293,13 @@ export function useDataLoader() {
   const loadJsonFile = useCallback(
     async (file: File) => {
       try {
+        validateFileSize(file.size);
         const text = await file.text();
         const json = JSON.parse(text);
         const dataset = parseMLJson(json);
         await loadML(dataset);
-      } catch (err: any) {
-        setError(`JSON parse failed: ${err.message}`);
+      } catch (err) {
+        setError(`JSON parse failed: ${errorMessage(err)}`);
       }
     },
     [loadML, setError]

@@ -23,7 +23,7 @@ interface DataState {
 interface DataActions {
   setData: (rows: DataRow[], columns: ColumnMeta[]) => void;
   setMapping: (partial: Partial<DataMapping>) => void;
-  setUmapEmbedding: (embedding: number[][]) => void;
+  setUmapEmbedding: (embedding: number[][] | null) => void;
   setProcessingProgress: (n: number) => void;
   setStats: (stats: ColumnStats[]) => void;
   setCorrelations: (correlations: CorrelationResult[]) => void;

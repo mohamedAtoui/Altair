@@ -30,7 +30,10 @@ export const useGraphStore = create<GraphState & GraphActions>((set) => ({
   clusterLabels: [],
   hubNodeIndex: null,
 
-  setEdges: (edges) => set({ edges }),
+  setEdges: (edges) => {
+    if (edges.length > 8000) throw new Error("Graph exceeds 8,000 visible edges. Use a sparser input.");
+    set({ edges });
+  },
   setTopologyMode: (mode) => set({ topologyMode: mode }),
   toggleLabels: () => set((s) => ({ showLabels: !s.showLabels })),
   toggleEdges: () => set((s) => ({ showEdges: !s.showEdges })),

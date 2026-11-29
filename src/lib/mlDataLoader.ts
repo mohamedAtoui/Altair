@@ -1,4 +1,5 @@
 // ── LATENT SPACE — ML Data Loader / Adapter ─────────────────────────
+import { MAX_ROWS, MAX_COLUMNS } from './dataValidation';
 import type { DataRow } from '../types/index';
 import type {
   MLDataset,
@@ -24,6 +25,46 @@ export function parseMLJson(json: unknown): MLDataset {
     throw new Error('Invalid ML dataset: "data" field is required');
   }
 
+  const data = obj.data as Record<string, unknown>;
+  const vectorMatrix = (value: unknown, expectedRows?: number): void => {
+    if (!Array.isArray(value) || !value.length || value.length > MAX_ROWS) throw new Error('Invalid or oversized vector matrix');
+    const dimension = Array.isArray(value[0]) ? value[0].length : 0;
+    if (!dimension || dimension > MAX_COLUMNS - 4 || (expectedRows !== undefined && value.length !== expectedRows)) throw new Error('Vector dimensions or label counts do not match');
+    for (const row of value) if (!Array.isArray(row) || row.length !== dimension || row.some(v => typeof v !== 'number' || !Number.isFinite(v))) throw new Error('Vectors must be rectangular finite numeric arrays');
+  };
+  const labels = (value: unknown): number => {
+    if (!Array.isArray(value) || !value.length || value.length > MAX_ROWS || value.some(v => typeof v !== 'string')) throw new Error('Labels must be a nonempty string array of at most 2,000 items');
+    return value.length;
+  };
+  if (obj.type === 'embeddings') vectorMatrix(data.vectors, labels(data.labels));
+  if (obj.type === 'embeddings' || obj.type === 'training') {
+    const count = labels(data.labels);
+    if (data.clusters !== undefined && (!Array.isArray(data.clusters) || data.clusters.length !== count || data.clusters.some(value => typeof value !== 'string'))) throw new Error('Cluster labels must align with vector labels');
+    if (data.frequencies !== undefined && (!Array.isArray(data.frequencies) || data.frequencies.length !== count || data.frequencies.some(value => typeof value !== 'number' || !Number.isFinite(value)))) throw new Error('Frequencies must be finite and align with labels');
+  }
+  if (obj.type === 'training') {
+    const count = labels(data.labels);
+    if (!Array.isArray(data.epochs) || !data.epochs.length || data.epochs.length > 100) throw new Error('Expected 1–100 training snapshots');
+    for (const epoch of data.epochs) {
+      if (!epoch || typeof epoch !== 'object' || !Number.isFinite(epoch.loss) || !Number.isFinite(epoch.epoch)) throw new Error('Invalid training snapshot');
+      vectorMatrix(epoch.vectors, count);
+    }
+  }
+  if (obj.type === 'attention') {
+    const count = labels(data.tokens);
+    if (count > 256 || !Array.isArray(data.layers) || !data.layers.length || data.layers.length > 100) throw new Error('Attention supports at most 256 tokens and 100 layers');
+    for (const layer of data.layers) {
+      if (!Array.isArray(layer.heads) || !layer.heads.length || layer.heads.length > 64) throw new Error('Invalid attention heads');
+      for (const head of layer.heads) {
+        vectorMatrix(head.weights, count);
+        if (head.weights.some((row: number[]) => row.length !== count)) throw new Error('Attention matrices must be square');
+      }
+    }
+  }
+  if (obj.type === 'activations') {
+    if (!Array.isArray(data.layers) || !data.layers.length || data.layers.length > 100) throw new Error('Invalid activation layers');
+    for (const layer of data.layers) vectorMatrix(layer.activations);
+  }
   return {
     type: obj.type as MLDataset['type'],
     name: (obj.name as string) ?? undefined,

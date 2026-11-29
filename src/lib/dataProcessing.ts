@@ -28,8 +28,9 @@ export function analyzeColumns(rows: DataRow[]): ColumnMeta[] {
   return keys.map((name) => {
     const values = rows.map((r) => r[name]);
     const numericValues = values
-      .map((v) => (typeof v === 'number' ? v : parseFloat(String(v))))
-      .filter((v) => !isNaN(v));
+      .filter((v) => v !== null && v !== undefined && v !== '')
+      .map((v) => Number(v))
+      .filter(Number.isFinite);
 
     const uniqueValues = new Set(values.map(String));
     const uniqueCount = uniqueValues.size;
@@ -56,24 +57,6 @@ export function analyzeColumns(rows: DataRow[]): ColumnMeta[] {
 
     return { name, type: 'text' as const, uniqueCount };
   });
-}
-
-function hexToRgb(hex: string): [number, number, number] {
-  const r = parseInt(hex.slice(1, 3), 16) / 255;
-  const g = parseInt(hex.slice(3, 5), 16) / 255;
-  const b = parseInt(hex.slice(5, 7), 16) / 255;
-  return [r, g, b];
-}
-
-function cssColorToRgb(color: string): [number, number, number] {
-  if (color.startsWith('#')) return hexToRgb(color);
-  if (color.startsWith('rgb')) {
-    const m = color.match(/[\d.]+/g);
-    if (m && m.length >= 3) {
-      return [parseFloat(m[0]) / 255, parseFloat(m[1]) / 255, parseFloat(m[2]) / 255];
-    }
-  }
-  return [1.0, 1.0, 1.0]; // fallback white
 }
 
 export function computeParticleProperties(
@@ -175,7 +158,7 @@ export function computeParticleProperties(
   if (sizeCol && sizeCol.type === 'numeric') {
     const sizeScale = scaleLinear()
       .domain([sizeCol.min ?? 0, sizeCol.max ?? 1])
-      .range([0.02, 0.08]);
+      .range([0.012, 0.035]);
     for (let i = 0; i < count; i++) {
       sizes[i] = sizeScale(Number(rows[i][sizeCol.name])) || 0.04;
     }
