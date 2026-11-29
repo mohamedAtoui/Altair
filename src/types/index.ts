@@ -1,4 +1,4 @@
-// ── Topologies of Thoughts — Shared Types ──────────────────────────
+// ── LATENT SPACE — Shared Types ─────────────────────────────────────
 
 /** Recognised hand‑gesture states. */
 export const Gesture = {
@@ -118,7 +118,7 @@ export interface EdgeLabel {
 }
 
 /** Available topology layout modes. */
-export type TopologyMode = 'centralized' | 'decentralized' | 'distributed';
+export type TopologyMode = 'hubs' | 'clusters' | 'similarity' | 'attention';
 
 /** Configuration for a topology mode's display in the panel. */
 export interface TopologyModeConfig {

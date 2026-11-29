@@ -23,7 +23,7 @@ interface GraphActions {
 
 export const useGraphStore = create<GraphState & GraphActions>((set) => ({
   edges: [],
-  topologyMode: 'distributed',
+  topologyMode: 'similarity',
   showLabels: true,
   showEdges: true,
   edgeLabels: [],

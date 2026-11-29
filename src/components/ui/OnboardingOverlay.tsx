@@ -1,10 +1,10 @@
-// ── Topologies of Thoughts — Onboarding Overlay ─────────────────────────
+// ── LATENT SPACE — Onboarding Overlay ───────────────────────────────
 import React, { useState, useEffect, useCallback } from 'react';
 import { useHandStore } from '../../stores/useHandStore';
 import { useAppStore } from '../../stores/useAppStore';
 import { Gesture } from '../../types/index';
 
-const STORAGE_KEY = 'nebula-onboarding-complete';
+const STORAGE_KEY = 'latentspace-onboarding-complete';
 
 interface OnboardingStep {
   title: string;
@@ -23,29 +23,29 @@ const STEPS: OnboardingStep[] = [
     animationClass: 'wave',
   },
   {
-    title: 'Push particles away',
-    description: 'Move your open hand near the particle cloud to repel them',
+    title: 'Push vectors apart',
+    description: 'Move your open hand near the embedding cloud to see structure',
     gesture: Gesture.OpenHand,
     icon: '\u270B',
     animationClass: 'push',
   },
   {
-    title: 'Pinch to select',
-    description: 'Bring your thumb and index finger together to select a data point',
+    title: 'Pinch to inspect',
+    description: 'Pinch to select an embedding and see its nearest neighbors',
     gesture: Gesture.Pinch,
     icon: '\uD83E\uDD0F',
     animationClass: 'pinch',
   },
   {
-    title: 'Point to highlight',
-    description: 'Point your index finger to highlight a cluster of related points',
+    title: 'Point to isolate',
+    description: 'Point your index finger to isolate a semantic cluster',
     gesture: Gesture.Point,
     icon: '\uD83D\uDC46',
     animationClass: 'point',
   },
   {
-    title: 'Fist to collapse',
-    description: 'Make a fist to pull all particles toward your hand position',
+    title: 'Fist to compress',
+    description: 'Make a fist to compress embeddings to cluster centroids',
     gesture: Gesture.Fist,
     icon: '\u270A',
     animationClass: 'fist',

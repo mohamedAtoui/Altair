@@ -31,8 +31,8 @@ export function ParticleCloud() {
       const i3 = i * 3;
       let s = sizes[i] * (scales[i] ?? 1);
 
-      // Hub node gets 3x size with pulsing in centralized mode
-      if (topologyMode === 'centralized' && i === hubNodeIndex) {
+      // Hub node gets 3x size with pulsing in hubs mode
+      if (topologyMode === 'hubs' && i === hubNodeIndex) {
         s *= 3 * hubPulse;
       }
 
@@ -60,12 +60,12 @@ export function ParticleCloud() {
       <meshStandardMaterial
         vertexColors
         emissive="#ffffff"
-        emissiveIntensity={2.0}
+        emissiveIntensity={0.9}
         transparent
-        opacity={0.9}
+        opacity={0.92}
         depthWrite={false}
-        roughness={0.3}
-        metalness={0.1}
+        roughness={0.25}
+        metalness={0.05}
       />
     </instancedMesh>
   );

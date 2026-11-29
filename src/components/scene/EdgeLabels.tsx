@@ -20,14 +20,19 @@ export function EdgeLabels() {
   const edgeLabels = useGraphStore((s) => s.edgeLabels);
   const showLabels = useGraphStore((s) => s.showLabels);
   const visibleRef = useRef<VisibleLabel[]>([]);
+  const frameCountRef = useRef(0);
 
   const { camera } = useThree();
 
   useFrame(() => {
-    if (topologyMode !== 'distributed' || !showLabels || edgeLabels.length === 0) {
+    if (topologyMode !== 'similarity' || !showLabels || edgeLabels.length === 0) {
       visibleRef.current = [];
       return;
     }
+
+    // Throttle: recalculate every 3rd frame
+    frameCountRef.current++;
+    if (frameCountRef.current % 3 !== 0) return;
 
     const { currentPositions } = useParticleStore.getState();
     const camPos = camera.position;
@@ -64,7 +69,7 @@ export function EdgeLabels() {
     }));
   });
 
-  if (topologyMode !== 'distributed' || !showLabels) return null;
+  if (topologyMode !== 'similarity' || !showLabels) return null;
 
   return (
     <group>

@@ -3,11 +3,11 @@ import { computeKnnEdges } from './graphProcessing';
 import { SCENE_SCALE } from '../constants/index';
 
 /**
- * Centralized layout: hub-and-spoke.
+ * Hubs layout (formerly centralized): hub-and-spoke.
  * Finds the highest-degree node (or centroid-nearest), places it at origin,
  * arranges others on a sphere via fibonacci spiral.
  */
-export function computeCentralizedLayout(
+export function computeHubsLayout(
   basePositions: Float32Array,
   count: number,
   edges: GraphEdge[],
@@ -64,7 +64,6 @@ export function computeCentralizedLayout(
   let idx = 0;
   for (let i = 0; i < count; i++) {
     if (i === hubIndex) continue;
-    const t = idx / (count - 2);
     const phi = Math.acos(1 - 2 * (idx + 0.5) / (count - 1));
     const theta = goldenAngle * idx;
 
@@ -88,11 +87,11 @@ export function computeCentralizedLayout(
 }
 
 /**
- * Decentralized layout: cluster-based.
+ * Clusters layout (formerly decentralized): cluster-based.
  * Groups nodes by category index, positions each cluster on a sphere,
  * spreads nodes within cluster with gaussian offset.
  */
-export function computeDecentralizedLayout(
+export function computeClustersLayout(
   basePositions: Float32Array,
   count: number,
   categoryIndices: Int32Array,
@@ -125,7 +124,6 @@ export function computeDecentralizedLayout(
   let groupIdx = 0;
 
   for (const [cat, members] of groups) {
-    // Fibonacci point for cluster center
     const phi = Math.acos(1 - 2 * (groupIdx + 0.5) / numGroups);
     const theta = Math.PI * (1 + Math.sqrt(5)) * groupIdx;
 
@@ -134,12 +132,10 @@ export function computeDecentralizedLayout(
     const cz = clusterRadius * Math.cos(phi);
     clusterCenters.set(cat, [cx, cy, cz]);
 
-    // Place members around cluster center
     for (let m = 0; m < members.length; m++) {
       const nodeIdx = members[m];
       const i3 = nodeIdx * 3;
 
-      // Gaussian-ish spread using the original position as seed for variation
       const angle1 = (m / members.length) * Math.PI * 2;
       const angle2 = ((m * 0.618) % 1) * Math.PI;
       const r = spreadRadius * (0.2 + 0.8 * Math.sqrt(m / Math.max(members.length, 1)));
@@ -152,7 +148,7 @@ export function computeDecentralizedLayout(
     groupIdx++;
   }
 
-  // Edges: intra-cluster (2-3 nearest) + inter-cluster bridges
+  // Edges: intra-cluster + inter-cluster bridges
   const edges: GraphEdge[] = [];
   const edgeSet = new Set<string>();
 
@@ -166,7 +162,6 @@ export function computeDecentralizedLayout(
     }
   };
 
-  // Intra-cluster edges: connect each node to 2-3 nearest within cluster
   for (const [, members] of groups) {
     for (const node of members) {
       const ni3 = node * 3;
@@ -187,13 +182,11 @@ export function computeDecentralizedLayout(
     }
   }
 
-  // Inter-cluster edges: connect cluster centroids (use nearest members)
   const catKeys = [...groups.keys()];
   for (let a = 0; a < catKeys.length; a++) {
     for (let b = a + 1; b < catKeys.length; b++) {
       const membersA = groups.get(catKeys[a])!;
       const membersB = groups.get(catKeys[b])!;
-      // Find closest pair between clusters
       let bestDist = Infinity;
       let bestA = membersA[0], bestB = membersB[0];
       for (const na of membersA.slice(0, 10)) {
@@ -210,7 +203,6 @@ export function computeDecentralizedLayout(
     }
   }
 
-  // Cluster labels
   const clusterLabels: { text: string; position: [number, number, number]; color: string }[] = [];
   for (const [cat, center] of clusterCenters) {
     const name = categoryNames[cat] ?? `Cluster ${cat}`;
@@ -226,10 +218,10 @@ export function computeDecentralizedLayout(
 }
 
 /**
- * Distributed layout: k-NN network.
+ * Similarity layout (formerly distributed): k-NN network.
  * Keeps base UMAP positions and computes k-NN edges with edge labels.
  */
-export function computeDistributedLayout(
+export function computeSimilarityLayout(
   basePositions: Float32Array,
   count: number,
   k: number = 4,
@@ -239,23 +231,17 @@ export function computeDistributedLayout(
     return { positions: new Float32Array(0), edges: [], edgeLabels: [] };
   }
 
-  // Use base positions as-is
   const positions = new Float32Array(basePositions);
-
-  // Compute k-NN edges
   const edges = computeKnnEdges(basePositions, count, k);
 
-  // Generate edge labels from label data
   const edgeLabels: EdgeLabel[] = [];
   if (labels && labels.length >= count) {
-    // Only label a subset of edges (max ~40) for performance
     const maxLabels = Math.min(edges.length, 40);
     for (let i = 0; i < maxLabels; i++) {
       const e = edges[i];
       const srcLabel = labels[e.source] ?? '';
       const tgtLabel = labels[e.target] ?? '';
       if (srcLabel && tgtLabel) {
-        // Create short combined label
         const src = srcLabel.length > 12 ? srcLabel.slice(0, 12) : srcLabel;
         const tgt = tgtLabel.length > 12 ? tgtLabel.slice(0, 12) : tgtLabel;
         edgeLabels.push({
@@ -269,3 +255,8 @@ export function computeDistributedLayout(
 
   return { positions, edges, edgeLabels };
 }
+
+// Legacy aliases for backward compat during transition
+export const computeCentralizedLayout = computeHubsLayout;
+export const computeDecentralizedLayout = computeClustersLayout;
+export const computeDistributedLayout = computeSimilarityLayout;

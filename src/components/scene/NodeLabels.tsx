@@ -23,6 +23,7 @@ export function NodeLabels() {
   const selectedIndex = useParticleStore((s) => s.selectedIndex);
   const count = useParticleStore((s) => s.count);
   const nodeLabelsRef = useRef<VisibleNodeLabel[]>([]);
+  const frameCountRef = useRef(0);
 
   const { camera } = useThree();
 
@@ -31,6 +32,10 @@ export function NodeLabels() {
       nodeLabelsRef.current = [];
       return;
     }
+
+    // Throttle: recalculate every 3rd frame
+    frameCountRef.current++;
+    if (frameCountRef.current % 3 !== 0) return;
 
     const { currentPositions } = useParticleStore.getState();
     const { rows, mapping } = useDataStore.getState();
@@ -113,8 +118,8 @@ export function NodeLabels() {
         </Text>
       ))}
 
-      {/* Cluster labels in decentralized mode */}
-      {topologyMode === 'decentralized' &&
+      {/* Cluster labels in clusters mode */}
+      {topologyMode === 'clusters' &&
         clusterLabels.map((cl) => (
           <Text
             key={cl.text}

@@ -1,10 +1,25 @@
-import { scaleLinear, scaleOrdinal, scaleSequential } from 'd3-scale';
-import { schemeTableau10, interpolateViridis } from 'd3-scale-chromatic';
+import { scaleLinear } from 'd3-scale';
 import {
   SCENE_SCALE,
   PARTICLE_EMISSIVE_MULTIPLIER,
 } from '../constants/index';
-import type { ColumnMeta, ColumnStats, CorrelationResult, DataRow, DataMapping } from '../types/index';
+import type { ColumnMeta, ColumnStats, CorrelationResult, DataRow, DataMapping, TopologyMode } from '../types/index';
+
+const M = PARTICLE_EMISSIVE_MULTIPLIER;
+
+/** Near-white pastel palette — after multiplier, values land 1.14–1.37 for bright glow */
+const PASTEL_PALETTE: [number, number, number][] = [
+  [0.92, 0.96, 1.00], // ice white
+  [0.88, 0.92, 1.00], // lavender
+  [0.92, 1.00, 0.96], // mint
+  [1.00, 0.94, 0.90], // peach
+  [0.94, 0.90, 1.00], // violet
+  [0.90, 1.00, 1.00], // cyan
+  [1.00, 0.96, 0.88], // warm
+  [0.96, 0.90, 0.96], // rose
+  [0.90, 0.98, 0.92], // sage
+  [1.00, 0.92, 0.94], // blush
+];
 
 export function analyzeColumns(rows: DataRow[]): ColumnMeta[] {
   if (rows.length === 0) return [];
@@ -115,43 +130,43 @@ export function computeParticleProperties(
     }
   }
 
-  // Color
+  // Color — bright pastels multiplied by emissive multiplier for glow
   const colorCol = columns.find((c) => c.name === mapping.colorColumn);
   if (colorCol) {
     if (colorCol.type === 'categorical' && colorCol.categories) {
       const cats = colorCol.categories;
-      const colorScale = scaleOrdinal<string, string>()
-        .domain(cats)
-        .range(schemeTableau10 as string[]);
       const catMap = new Map(cats.map((c, i) => [c, i]));
 
       for (let i = 0; i < count; i++) {
         const val = String(rows[i][colorCol.name]);
-        const rgb = cssColorToRgb(colorScale(val));
-        colors[i * 3] = rgb[0] * PARTICLE_EMISSIVE_MULTIPLIER;
-        colors[i * 3 + 1] = rgb[1] * PARTICLE_EMISSIVE_MULTIPLIER;
-        colors[i * 3 + 2] = rgb[2] * PARTICLE_EMISSIVE_MULTIPLIER;
-        categoryIndices[i] = catMap.get(val) ?? 0;
+        const catIdx = catMap.get(val) ?? 0;
+        const pal = PASTEL_PALETTE[catIdx % PASTEL_PALETTE.length];
+        colors[i * 3] = pal[0] * M;
+        colors[i * 3 + 1] = pal[1] * M;
+        colors[i * 3 + 2] = pal[2] * M;
+        categoryIndices[i] = catIdx;
       }
     } else if (colorCol.type === 'numeric') {
-      const colorScale = scaleSequential(interpolateViridis)
-        .domain([colorCol.min ?? 0, colorCol.max ?? 1]);
+      // White → ice-blue gradient, multiplied by M
+      const tScale = scaleLinear()
+        .domain([colorCol.min ?? 0, colorCol.max ?? 1])
+        .range([0, 1]);
 
       for (let i = 0; i < count; i++) {
         const val = Number(rows[i][colorCol.name]);
-        const rgb = cssColorToRgb(colorScale(val));
-        colors[i * 3] = rgb[0] * PARTICLE_EMISSIVE_MULTIPLIER;
-        colors[i * 3 + 1] = rgb[1] * PARTICLE_EMISSIVE_MULTIPLIER;
-        colors[i * 3 + 2] = rgb[2] * PARTICLE_EMISSIVE_MULTIPLIER;
+        const t = tScale(val);
+        colors[i * 3] = (1.0 - t * 0.08) * M;
+        colors[i * 3 + 1] = (1.0 - t * 0.04) * M;
+        colors[i * 3 + 2] = 1.0 * M;
         categoryIndices[i] = 0;
       }
     }
   } else {
-    // Default white
+    // Default pure white * M
     for (let i = 0; i < count; i++) {
-      colors[i * 3] = 1.0 * PARTICLE_EMISSIVE_MULTIPLIER;
-      colors[i * 3 + 1] = 1.0 * PARTICLE_EMISSIVE_MULTIPLIER;
-      colors[i * 3 + 2] = 1.0 * PARTICLE_EMISSIVE_MULTIPLIER;
+      colors[i * 3] = 1.0 * M;
+      colors[i * 3 + 1] = 1.0 * M;
+      colors[i * 3 + 2] = 1.0 * M;
     }
   }
 
@@ -210,65 +225,51 @@ export function computeColumnStats(
  */
 export function computeTopologyColors(
   count: number,
-  topology: 'centralized' | 'decentralized' | 'distributed',
+  topology: TopologyMode,
   hubIndex?: number | null,
   categoryIndices?: Int32Array,
 ): Float32Array {
   const colors = new Float32Array(count * 3);
 
-  if (topology === 'centralized') {
-    // Hub = bright gold/white, spokes = gradient from white to blue
+  if (topology === 'hubs') {
+    // Hub = warm white, spokes = cool white
     for (let i = 0; i < count; i++) {
       const i3 = i * 3;
       if (i === hubIndex) {
-        colors[i3] = 2.0;     // gold-white hub
-        colors[i3 + 1] = 1.8;
-        colors[i3 + 2] = 1.0;
+        colors[i3] = 1.05 * M;
+        colors[i3 + 1] = 1.0 * M;
+        colors[i3 + 2] = 0.85 * M;
       } else {
-        // Blue-white gradient
-        const t = i / count;
-        colors[i3] = 0.6 + t * 0.4;
-        colors[i3 + 1] = 0.8 + t * 0.2;
-        colors[i3 + 2] = 2.0;
+        colors[i3] = 0.90 * M;
+        colors[i3 + 1] = 0.93 * M;
+        colors[i3 + 2] = 1.0 * M;
       }
     }
-  } else if (topology === 'decentralized') {
-    // Each cluster gets a distinct vibrant color
-    const palette = [
-      [0.0, 1.6, 1.2],   // cyan
-      [1.6, 0.5, 1.8],   // magenta
-      [1.2, 1.8, 0.2],   // lime
-      [1.8, 0.8, 0.2],   // orange
-      [0.4, 0.6, 2.0],   // blue
-      [2.0, 1.6, 0.2],   // gold
-      [0.2, 1.8, 0.8],   // green
-      [1.8, 0.3, 0.5],   // red
-    ];
-    if (categoryIndices) {
-      for (let i = 0; i < count; i++) {
-        const i3 = i * 3;
-        const cat = categoryIndices[i];
-        const c = palette[cat % palette.length];
-        colors[i3] = c[0];
-        colors[i3 + 1] = c[1];
-        colors[i3 + 2] = c[2];
-      }
-    } else {
-      // Fallback: all white/cyan
-      for (let i = 0; i < count; i++) {
-        const i3 = i * 3;
-        colors[i3] = 1.0;
-        colors[i3 + 1] = 1.5;
-        colors[i3 + 2] = 1.5;
-      }
-    }
-  } else {
-    // Distributed: all white/cyan uniform
+  } else if (topology === 'clusters') {
+    // Subtle pastel tints per cluster
     for (let i = 0; i < count; i++) {
       const i3 = i * 3;
-      colors[i3] = 1.0;
-      colors[i3 + 1] = 1.5;
-      colors[i3 + 2] = 1.5;
+      const cat = categoryIndices ? categoryIndices[i] : 0;
+      const pal = PASTEL_PALETTE[cat % PASTEL_PALETTE.length];
+      colors[i3] = pal[0] * M;
+      colors[i3 + 1] = pal[1] * M;
+      colors[i3 + 2] = pal[2] * M;
+    }
+  } else if (topology === 'attention') {
+    // Uniform soft white
+    for (let i = 0; i < count; i++) {
+      const i3 = i * 3;
+      colors[i3] = 0.95 * M;
+      colors[i3 + 1] = 0.95 * M;
+      colors[i3 + 2] = 1.0 * M;
+    }
+  } else {
+    // Similarity: cool white
+    for (let i = 0; i < count; i++) {
+      const i3 = i * 3;
+      colors[i3] = 0.92 * M;
+      colors[i3 + 1] = 0.95 * M;
+      colors[i3 + 2] = 1.0 * M;
     }
   }
 

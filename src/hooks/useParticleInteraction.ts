@@ -4,6 +4,7 @@ import { useParticleStore } from '../stores/useParticleStore';
 import { useHandStore } from '../stores/useHandStore';
 import { useDataStore } from '../stores/useDataStore';
 import { useGraphStore } from '../stores/useGraphStore';
+import { useMLStore } from '../stores/useMLStore';
 import { Gesture } from '../types/index';
 import type { TopologyMode } from '../types/index';
 import {
@@ -15,15 +16,18 @@ import {
   computeCentroids,
 } from '../lib/particlePhysics';
 import {
-  computeCentralizedLayout,
-  computeDecentralizedLayout,
-  computeDistributedLayout,
+  computeHubsLayout,
+  computeClustersLayout,
+  computeSimilarityLayout,
 } from '../lib/layoutEngine';
+import { computeAttentionLayout } from '../lib/attentionLayout';
+import { attentionToDataRows, trainingToDataRows } from '../lib/mlDataLoader';
 import { computeTopologyColors } from '../lib/dataProcessing';
-import { SELECT_DISTANCE, HIGHLIGHT_EMISSIVE, DIM_EMISSIVE, TOPOLOGY_TRANSITION_MS } from '../constants/index';
+import { SELECT_DISTANCE, TOPOLOGY_TRANSITION_MS, SWIPE_COOLDOWN_MS } from '../constants/index';
+import { EMBEDDING_CLUSTER_COLORS } from '../lib/mlColorSchemes';
 import { schemeTableau10 } from 'd3-scale-chromatic';
 
-const TOPOLOGY_ORDER: TopologyMode[] = ['centralized', 'decentralized', 'distributed'];
+const TOPOLOGY_ORDER: TopologyMode[] = ['hubs', 'clusters', 'similarity'];
 
 export function useParticleInteraction() {
   const categoryIndicesRef = useRef<Int32Array>(new Int32Array(0));
@@ -36,6 +40,7 @@ export function useParticleInteraction() {
     const particle = useParticleStore.getState();
     const dataStore = useDataStore.getState();
     const graphStore = useGraphStore.getState();
+    const mlStore = useMLStore.getState();
 
     if (particle.count === 0) return;
 
@@ -45,7 +50,9 @@ export function useParticleInteraction() {
     // Get category names for cluster labels
     const colorCol = dataStore.columns.find((c) => c.name === dataStore.mapping.colorColumn);
     const categoryNames = colorCol?.categories ?? [];
-    const categoryColors = schemeTableau10.slice(0, categoryNames.length);
+    const categoryColors = mlStore.datasetType
+      ? EMBEDDING_CLUSTER_COLORS.slice(0, categoryNames.length)
+      : (schemeTableau10.slice(0, categoryNames.length) as unknown as string[]);
 
     // Get labels for edge labels
     const labelCol = dataStore.mapping.labelColumn;
@@ -58,25 +65,37 @@ export function useParticleInteraction() {
     useGraphStore.setState({ edgeLabels: [], clusterLabels: [], hubNodeIndex: null });
 
     switch (newMode) {
-      case 'centralized': {
-        const result = computeCentralizedLayout(basePositions, count, graphStore.edges);
+      case 'hubs': {
+        const result = computeHubsLayout(basePositions, count, graphStore.edges);
         newPositions = result.positions;
         newEdges = result.edges;
         useGraphStore.setState({ hubNodeIndex: result.hubIndex });
         break;
       }
-      case 'decentralized': {
-        const result = computeDecentralizedLayout(
-          basePositions, count, catIndices, categoryNames, categoryColors as unknown as string[]
+      case 'clusters': {
+        const result = computeClustersLayout(
+          basePositions, count, catIndices, categoryNames, categoryColors
         );
         newPositions = result.positions;
         newEdges = result.edges;
         useGraphStore.setState({ clusterLabels: result.clusterLabels });
         break;
       }
-      case 'distributed':
+      case 'attention': {
+        if (mlStore.attentionData) {
+          const { edges } = attentionToDataRows(mlStore.attentionData, mlStore.currentLayer, mlStore.currentHead);
+          const result = computeAttentionLayout(count, edges);
+          newPositions = result.positions;
+          newEdges = result.edges;
+        } else {
+          newPositions = new Float32Array(basePositions);
+          newEdges = graphStore.edges;
+        }
+        break;
+      }
+      case 'similarity':
       default: {
-        const result = computeDistributedLayout(basePositions, count, 4, labels);
+        const result = computeSimilarityLayout(basePositions, count, 4, labels);
         newPositions = result.positions;
         newEdges = result.edges;
         useGraphStore.setState({ edgeLabels: result.edgeLabels });
@@ -88,7 +107,7 @@ export function useParticleInteraction() {
     const topologyColors = computeTopologyColors(
       count,
       newMode,
-      newMode === 'centralized' ? useGraphStore.getState().hubNodeIndex : null,
+      newMode === 'hubs' ? useGraphStore.getState().hubNodeIndex : null,
       catIndices,
     );
 
@@ -134,23 +153,49 @@ export function useParticleInteraction() {
       swipeCooldownRef.current -= delta * 1000;
     }
 
-    switch (hand.currentGesture) {
-      case Gesture.SwipeLeft: {
-        if (swipeCooldownRef.current <= 0) {
-          const currentIdx = TOPOLOGY_ORDER.indexOf(useGraphStore.getState().topologyMode);
-          const newIdx = (currentIdx - 1 + TOPOLOGY_ORDER.length) % TOPOLOGY_ORDER.length;
-          switchTopology(TOPOLOGY_ORDER[newIdx]);
-          swipeCooldownRef.current = 1500;
-        }
-        break;
-      }
+    const mlStore = useMLStore.getState();
 
+    switch (hand.currentGesture) {
+      case Gesture.SwipeLeft:
       case Gesture.SwipeRight: {
         if (swipeCooldownRef.current <= 0) {
-          const currentIdx = TOPOLOGY_ORDER.indexOf(useGraphStore.getState().topologyMode);
-          const newIdx = (currentIdx + 1) % TOPOLOGY_ORDER.length;
-          switchTopology(TOPOLOGY_ORDER[newIdx]);
-          swipeCooldownRef.current = 1500;
+          const direction = hand.currentGesture === Gesture.SwipeRight ? 1 : -1;
+
+          // Context-aware navigation
+          if (mlStore.datasetType === 'attention' && mlStore.attentionData) {
+            // Swipe cycles layers
+            const newLayer = (mlStore.currentLayer + direction + mlStore.totalLayers) % mlStore.totalLayers;
+            mlStore.setCurrentLayer(newLayer);
+            switchTopology('attention');
+          } else if (mlStore.datasetType === 'training' && mlStore.trainingData) {
+            // Swipe cycles epochs
+            const newEpoch = (mlStore.currentEpoch + direction + mlStore.totalEpochs) % mlStore.totalEpochs;
+            mlStore.setCurrentEpoch(newEpoch);
+            // Reload epoch data
+            const { preReducedPositions } = trainingToDataRows(mlStore.trainingData, newEpoch);
+            // Update positions inline for smooth transition
+            if (preReducedPositions) {
+              const newTargets = new Float32Array(count * 3);
+              const scale = 4.0;
+              const dims = [0, 1, 2];
+              const mins = dims.map((d: number) => Math.min(...preReducedPositions.map((p: number[]) => p[d])));
+              const maxs = dims.map((d: number) => Math.max(...preReducedPositions.map((p: number[]) => p[d])));
+              for (let i = 0; i < Math.min(count, preReducedPositions.length); i++) {
+                for (let d = 0; d < 3; d++) {
+                  const range = maxs[d] - mins[d] || 1;
+                  newTargets[i * 3 + d] = ((preReducedPositions[i][d] - mins[d]) / range * 2 - 1) * scale;
+                }
+              }
+              useParticleStore.getState().setTargetPositions(newTargets);
+            }
+          } else {
+            // Default: cycle topologies
+            const currentIdx = TOPOLOGY_ORDER.indexOf(useGraphStore.getState().topologyMode);
+            const effective = currentIdx >= 0 ? currentIdx : 0;
+            const newIdx = (effective + direction + TOPOLOGY_ORDER.length) % TOPOLOGY_ORDER.length;
+            switchTopology(TOPOLOGY_ORDER[newIdx]);
+          }
+          swipeCooldownRef.current = SWIPE_COOLDOWN_MS;
         }
         break;
       }
@@ -159,16 +204,28 @@ export function useParticleInteraction() {
         applyRepel(currentPositions, targetPositions, basePositions, hx, hy, hz, count);
         break;
 
-      case Gesture.Fist:
-        if (centroidsRef.current.size === 0 && count > 0) {
-          centroidsRef.current = computeCentroids(
-            basePositions,
-            categoryIndicesRef.current,
-            count
-          );
+      case Gesture.Fist: {
+        if (mlStore.datasetType === 'attention') {
+          // In attention mode: prune to top-k strongest edges
+          const graphStore = useGraphStore.getState();
+          const edges = graphStore.edges;
+          if (edges.length > 10) {
+            const sorted = [...edges].sort((a, b) => b.weight - a.weight);
+            const topK = sorted.slice(0, Math.max(10, Math.floor(edges.length * 0.3)));
+            useGraphStore.setState({ edges: topK });
+          }
+        } else {
+          if (centroidsRef.current.size === 0 && count > 0) {
+            centroidsRef.current = computeCentroids(
+              basePositions,
+              categoryIndicesRef.current,
+              count
+            );
+          }
+          applyCollapse(targetPositions, count, centroidsRef.current, categoryIndicesRef.current, basePositions);
         }
-        applyCollapse(targetPositions, count, centroidsRef.current, categoryIndicesRef.current);
         break;
+      }
 
       case Gesture.Pinch: {
         applySpringBack(targetPositions, basePositions, count);
@@ -176,6 +233,32 @@ export function useParticleInteraction() {
           currentPositions, count, hx, hy, hz, SELECT_DISTANCE
         );
         useParticleStore.setState({ selectedIndex: index >= 0 ? index : null });
+
+        // Neighbor highlighting for embeddings
+        if (index >= 0 && mlStore.datasetType === 'embeddings') {
+          const k = 5;
+          const dists: { idx: number; dist: number }[] = [];
+          const i3 = index * 3;
+          for (let j = 0; j < count; j++) {
+            if (j === index) continue;
+            const j3 = j * 3;
+            const dx = currentPositions[i3] - currentPositions[j3];
+            const dy = currentPositions[i3 + 1] - currentPositions[j3 + 1];
+            const dz = currentPositions[i3 + 2] - currentPositions[j3 + 2];
+            dists.push({ idx: j, dist: dx * dx + dy * dy + dz * dz });
+          }
+          dists.sort((a, b) => a.dist - b.dist);
+          const neighbors = new Set(dists.slice(0, k).map((d) => d.idx));
+          neighbors.add(index);
+
+          for (let i = 0; i < count; i++) {
+            const ci3 = i * 3;
+            const mult = neighbors.has(i) ? 1.5 : 0.2;
+            colors[ci3] += (baseColorsRef.current[ci3] * mult - colors[ci3]) * 0.15;
+            colors[ci3 + 1] += (baseColorsRef.current[ci3 + 1] * mult - colors[ci3 + 1]) * 0.15;
+            colors[ci3 + 2] += (baseColorsRef.current[ci3 + 2] * mult - colors[ci3 + 2]) * 0.15;
+          }
+        }
         break;
       }
 
@@ -186,14 +269,15 @@ export function useParticleInteraction() {
         );
         if (nearIdx >= 0) {
           const catIdx = categoryIndicesRef.current[nearIdx];
-          // Highlight matching category, dim others
+          const base = baseColorsRef.current;
+          // Highlight matching cluster brighter, dim others strongly
           for (let i = 0; i < count; i++) {
             const i3 = i * 3;
             const isSame = categoryIndicesRef.current[i] === catIdx;
-            const baseMult = isSame ? 1.2 : 0.3;
-            colors[i3] += (baseColorsRef.current[i3] * baseMult - colors[i3]) * 0.1;
-            colors[i3 + 1] += (baseColorsRef.current[i3 + 1] * baseMult - colors[i3 + 1]) * 0.1;
-            colors[i3 + 2] += (baseColorsRef.current[i3 + 2] * baseMult - colors[i3 + 2]) * 0.1;
+            const mult = isSame ? 1.2 : 0.25;
+            colors[i3] += (base[i3] * mult - colors[i3]) * 0.1;
+            colors[i3 + 1] += (base[i3 + 1] * mult - colors[i3 + 1]) * 0.1;
+            colors[i3 + 2] += (base[i3 + 2] * mult - colors[i3 + 2]) * 0.1;
           }
         }
         break;

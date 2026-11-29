@@ -1,34 +1,31 @@
-// ── Topologies of Thoughts — Tunable Constants ─────────────────────
+// ── LATENT SPACE — Tunable Constants ────────────────────────────────
 
 // ── One‑Euro filter parameters ──────────────────────────────────────
-export const ONE_EURO_BETA = 0.007;
-export const ONE_EURO_MIN_CUTOFF = 1.0;
+export const ONE_EURO_BETA = 0.015;
+export const ONE_EURO_MIN_CUTOFF = 0.7;
 export const ONE_EURO_D_CUTOFF = 1.0;
 
 // ── Gesture detection thresholds ────────────────────────────────────
 export const PINCH_DISTANCE = 0.05;
 export const FIST_CURL_THRESHOLD = 0.08;
 export const POINT_EXTEND_THRESHOLD = 0.15;
-export const GESTURE_DEBOUNCE_FRAMES = 3;
-export const SWIPE_VELOCITY_THRESHOLD = 0.04;
-export const SWIPE_COOLDOWN_MS = 1500;
+export const GESTURE_DEBOUNCE_FRAMES = 2;
+export const SWIPE_VELOCITY_THRESHOLD = 0.12;
+export const SWIPE_COOLDOWN_MS = 2500;
 
 // ── Physics / animation ─────────────────────────────────────────────
-export const REPEL_RADIUS = 2.0;
-export const REPEL_STRENGTH = 0.15;
+export const REPEL_RADIUS = 3.5;
+export const REPEL_STRENGTH = 0.3;
 export const SPRING_STIFFNESS = 0.08;
 export const COLLAPSE_SPEED = 0.1;
 export const LERP_ALPHA = 0.08;
-export const DAMP_LAMBDA = 4;
-export const TOPOLOGY_TRANSITION_MS = 800;
+export const DAMP_LAMBDA = 5;
+export const TOPOLOGY_TRANSITION_MS = 1200;
 
-// ── Visual / post‑processing ────────────────────────────────────────
-export const BLOOM_INTENSITY = 1.5;
-export const BLOOM_THRESHOLD = 0.2;
-export const BLOOM_SMOOTHING = 0.4;
+// ── Visual ──────────────────────────────────────────────────────────
 export const DEFAULT_PARTICLE_COLOR = '#ffffff';
 export const HAND_CURSOR_COLOR = '#00ffa3';
-export const PARTICLE_EMISSIVE_MULTIPLIER = 2.0;
+export const PARTICLE_EMISSIVE_MULTIPLIER = 1.3;
 export const HIGHLIGHT_EMISSIVE = 1.5;
 export const DIM_EMISSIVE = 0.3;
 
@@ -52,7 +49,7 @@ export const SCENE_SCALE = 4.0;
 export const CAMERA_POSITION = [0, 0, 8] as const;
 export const CAMERA_FOV = 50;
 export const MAX_DPR = 1.5;
-export const SELECT_DISTANCE = 0.5;
+export const SELECT_DISTANCE = 1.2;
 
 // ── Hand‑tracking / webcam ──────────────────────────────────────────
 export const HAND_TRACKING_FPS = 30;

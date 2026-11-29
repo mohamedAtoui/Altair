@@ -1,5 +1,4 @@
 import { OrbitControls } from '@react-three/drei';
-import { EffectComposer, Bloom } from '@react-three/postprocessing';
 import { ParticleCloud } from './ParticleCloud';
 import { HandCursor } from './HandCursor';
 import { Tooltip3D } from './Tooltip3D';
@@ -7,10 +6,9 @@ import { FloatingLabels } from './FloatingLabel';
 import { EdgeLines } from './EdgeLines';
 import { EdgeLabels } from './EdgeLabels';
 import { NodeLabels } from './NodeLabels';
-import { LabelBoundary } from './LabelBoundary';
+import { StarfieldBackground } from './StarfieldBackground';
 import { useGestureClassifier } from '../../hooks/useGestureClassifier';
 import { useParticleInteraction } from '../../hooks/useParticleInteraction';
-import { BLOOM_INTENSITY, BLOOM_THRESHOLD, BLOOM_SMOOTHING } from '../../constants/index';
 
 function SceneLogic() {
   useGestureClassifier();
@@ -21,9 +19,9 @@ function SceneLogic() {
 export function Scene() {
   return (
     <>
-      <ambientLight intensity={0.3} />
-      <pointLight position={[10, 8, 10]} intensity={0.4} color="#4488ff" />
-      <pointLight position={[-8, -5, -10]} intensity={0.3} color="#ff8844" />
+      <ambientLight intensity={0.35} />
+      <pointLight position={[10, 8, 10]} intensity={0.5} color="#eeeeff" />
+      <pointLight position={[-8, -5, -10]} intensity={0.35} color="#ddeeff" />
 
       <OrbitControls
         enablePan={false}
@@ -33,25 +31,15 @@ export function Scene() {
         maxDistance={20}
       />
 
+      <StarfieldBackground />
       <EdgeLines />
       <ParticleCloud />
-      <LabelBoundary>
-        <EdgeLabels />
-        <NodeLabels />
-      </LabelBoundary>
+      <EdgeLabels />
+      <NodeLabels />
       <HandCursor />
       <Tooltip3D />
       <FloatingLabels />
       <SceneLogic />
-
-      <EffectComposer>
-        <Bloom
-          mipmapBlur
-          intensity={BLOOM_INTENSITY}
-          luminanceThreshold={BLOOM_THRESHOLD}
-          luminanceSmoothing={BLOOM_SMOOTHING}
-        />
-      </EffectComposer>
     </>
   );
 }

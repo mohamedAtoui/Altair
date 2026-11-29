@@ -1,41 +1,57 @@
 import type { DataRow } from '../types/index';
-import { generateKnowledgeConcepts, generateStartupMetrics, generateExoplanets, generateFitnessTracker } from './generateDemoData';
+import type { MLDataset } from '../types/ml';
+import {
+  generateWordEmbeddings,
+  generateTransformerAttention,
+  generateMNISTEmbeddings,
+  generateTrainingDynamics,
+} from './generateMLDemoData';
 
 export interface DemoDataset {
   id: string;
   name: string;
   description: string;
   rowCount: number;
+  isML: boolean;
   generate: () => DataRow[];
+  generateML?: () => MLDataset;
 }
 
 export const DEMO_DATASETS: DemoDataset[] = [
   {
-    id: 'knowledge',
-    name: 'Knowledge Concepts',
-    description: 'Topology of ideas across Interfaces, Cognition, Systems, Culture & Technology',
-    rowCount: 80,
-    generate: generateKnowledgeConcepts,
+    id: 'word-embeddings',
+    name: 'Word Embeddings',
+    description: '500 words with 50d GloVe-style vectors across 10 semantic clusters',
+    rowCount: 500,
+    isML: true,
+    generate: () => [], // ML datasets use generateML
+    generateML: generateWordEmbeddings,
   },
   {
-    id: 'startups',
-    name: 'Startup Metrics',
-    description: 'Series B companies in Asia outperform — 200 startups across 5 regions',
+    id: 'transformer-attention',
+    name: 'Transformer Attention',
+    description: '6-layer, 4-head attention patterns on a 20-token sentence',
+    rowCount: 20,
+    isML: true,
+    generate: () => [],
+    generateML: generateTransformerAttention,
+  },
+  {
+    id: 'mnist-embeddings',
+    name: 'MNIST Digits',
+    description: '~500 digit embeddings pre-reduced to 3D with 10 clusters',
+    rowCount: 500,
+    isML: true,
+    generate: () => [],
+    generateML: generateMNISTEmbeddings,
+  },
+  {
+    id: 'training-dynamics',
+    name: 'Training Dynamics',
+    description: 'Embeddings evolving over 10 epochs from random to clustered',
     rowCount: 200,
-    generate: () => generateStartupMetrics(200),
-  },
-  {
-    id: 'exoplanets',
-    name: 'Exoplanets',
-    description: 'Hot Jupiters cluster separately from rocky planets — 250 discovered worlds',
-    rowCount: 250,
-    generate: () => generateExoplanets(250),
-  },
-  {
-    id: 'fitness',
-    name: 'Fitness Tracker',
-    description: 'Weekend warriors vs daily athletes — 150 workout sessions',
-    rowCount: 150,
-    generate: () => generateFitnessTracker(150),
+    isML: true,
+    generate: () => [],
+    generateML: generateTrainingDynamics,
   },
 ];

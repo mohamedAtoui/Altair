@@ -7,6 +7,8 @@ import { WebcamPreview } from './components/ui/WebcamPreview';
 import { LoadingScreen } from './components/ui/LoadingScreen';
 import { OnboardingOverlay } from './components/ui/OnboardingOverlay';
 import { TopologyPanel } from './components/ui/TopologyPanel';
+import { IntroScreen } from './components/ui/IntroScreen';
+import { ExportGuide } from './components/ui/ExportGuide';
 import { useHandTracking } from './hooks/useHandTracking';
 import { useDataLoader } from './hooks/useDataLoader';
 import { useAppStore } from './stores/useAppStore';
@@ -14,6 +16,7 @@ import { useGraphStore } from './stores/useGraphStore';
 import { CAMERA_POSITION, CAMERA_FOV, MAX_DPR } from './constants/index';
 import { DEMO_DATASETS } from './lib/demoDatasets';
 import type { DataRow } from './types/index';
+import type { MLDataset } from './types/ml';
 
 function HandTrackingBridge({ videoRef }: { videoRef: React.RefObject<HTMLVideoElement | null> }) {
   useHandTracking(videoRef);
@@ -46,11 +49,11 @@ function GestureHints() {
   if (!visible || dismissed) return null;
 
   const hints = [
-    { gesture: 'Open Palm', action: 'Push particles', icon: '✋' },
-    { gesture: 'Pinch', action: 'Select node', icon: '🤏' },
-    { gesture: 'Fist', action: 'Collapse clusters', icon: '✊' },
-    { gesture: 'Point', action: 'Highlight neighbors', icon: '👆' },
-    { gesture: 'Swipe', action: 'Cycle topology', icon: '👉' },
+    { gesture: 'Open Palm', action: 'Push vectors', icon: '\u270B' },
+    { gesture: 'Pinch', action: 'Inspect embedding', icon: '\uD83E\uDD0F' },
+    { gesture: 'Fist', action: 'Compress clusters', icon: '\u270A' },
+    { gesture: 'Point', action: 'Isolate cluster', icon: '\uD83D\uDC46' },
+    { gesture: 'Swipe', action: 'Cycle topology', icon: '\uD83D\uDC49' },
   ];
 
   return (
@@ -120,25 +123,32 @@ function App() {
   const mode = useAppStore((s) => s.mode);
   const error = useAppStore((s) => s.error);
   const setError = useAppStore((s) => s.setError);
-  const { loadCsv, loadDemo } = useDataLoader();
+  const isIntroComplete = useAppStore((s) => s.isIntroComplete);
+  const setIntroComplete = useAppStore((s) => s.setIntroComplete);
+  const { loadCsv, loadDemo, loadML, loadJsonFile } = useDataLoader();
   const autoLoadedRef = useRef(false);
+  const [showExportGuide, setShowExportGuide] = useState(false);
 
-  // Auto-load Knowledge Concepts demo on first mount
+  // Auto-load Word Embeddings demo after intro
   useEffect(() => {
-    if (autoLoadedRef.current) return;
+    if (autoLoadedRef.current || !isIntroComplete) return;
     autoLoadedRef.current = true;
 
     const defaultDataset = DEMO_DATASETS[0];
-    if (defaultDataset) {
-      loadDemo(defaultDataset.generate());
+    if (defaultDataset?.generateML) {
+      loadML(defaultDataset.generateML());
     }
-  }, [loadDemo]);
+  }, [loadML, isIntroComplete]);
 
   const handleFileUpload = useCallback(
     async (file: File) => {
-      await loadCsv(file);
+      if (file.name.endsWith('.json')) {
+        await loadJsonFile(file);
+      } else {
+        await loadCsv(file);
+      }
     },
-    [loadCsv]
+    [loadCsv, loadJsonFile]
   );
 
   const handleDemoLoad = useCallback(
@@ -147,6 +157,22 @@ function App() {
     },
     [loadDemo]
   );
+
+  const handleMLLoad = useCallback(
+    async (dataset: MLDataset) => {
+      await loadML(dataset);
+    },
+    [loadML]
+  );
+
+  const handleBegin = useCallback(() => {
+    setIntroComplete(true);
+  }, [setIntroComplete]);
+
+  // Show intro screen if not completed
+  if (!isIntroComplete) {
+    return <IntroScreen onBegin={handleBegin} />;
+  }
 
   return (
     <div style={{ width: '100vw', height: '100vh', position: 'relative' }}>
@@ -181,14 +207,19 @@ function App() {
           whiteSpace: 'nowrap',
         }}
       >
-        TOPOLOGIES OF THOUGHTS
+        LATENT SPACE
       </div>
 
       {/* Topology mode indicator */}
       <TopologyIndicator />
 
       {/* HTML Overlays */}
-      <OverlayPanel onFileUpload={handleFileUpload} onDemoLoad={handleDemoLoad} />
+      <OverlayPanel
+        onFileUpload={handleFileUpload}
+        onDemoLoad={handleDemoLoad}
+        onMLLoad={handleMLLoad}
+        onShowExportGuide={() => setShowExportGuide(true)}
+      />
       <TopologyPanel />
       <GestureIndicator />
       <WebcamPreview videoRef={videoRef} />
@@ -199,6 +230,7 @@ function App() {
       {/* Modals */}
       {mode === 'loading' && <LoadingScreen />}
       <OnboardingOverlay />
+      {showExportGuide && <ExportGuide onClose={() => setShowExportGuide(false)} />}
 
       {/* Hidden video for MediaPipe hand tracking */}
       <video
