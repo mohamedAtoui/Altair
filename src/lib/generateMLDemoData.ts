@@ -139,8 +139,8 @@ export function generateWordEmbeddings(): MLDataset {
 
   return {
     type: 'embeddings',
-    name: 'Word Embeddings (GloVe-style)',
-    description: '500 words with 50-dimensional embeddings across 10 semantic clusters',
+    name: 'Synthetic Word Clusters',
+    description: 'Synthetic 50-dimensional vectors around hand-picked word categories; not trained GloVe vectors',
     data: { labels, vectors, clusters, frequencies, dimensions: dim },
   };
 }
@@ -211,8 +211,8 @@ export function generateTransformerAttention(): MLDataset {
 
   return {
     type: 'attention',
-    name: 'Transformer Attention',
-    description: '6-layer, 4-head attention patterns on a 20-token sentence',
+    name: 'Synthetic Attention',
+    description: 'Generated attention-shaped matrices; not measurements from a transformer',
     data: { tokens, layers },
   };
 }
@@ -250,8 +250,8 @@ export function generateMNISTEmbeddings(): MLDataset {
 
   return {
     type: 'embeddings',
-    name: 'MNIST Digit Embeddings',
-    description: '~500 digit embeddings pre-reduced to 3D with 10 distinct clusters',
+    name: 'Synthetic Digit Clusters',
+    description: 'Seeded 3D digit-labelled clusters; no MNIST images or model outputs',
     data: { labels, vectors, clusters, dimensions: 3 },
   };
 }
@@ -314,8 +314,8 @@ export function generateTrainingDynamics(): MLDataset {
 
   return {
     type: 'training',
-    name: 'Training Dynamics',
-    description: 'Embeddings evolving over 10 epochs from random to clustered',
+    name: 'Synthetic Training Snapshots',
+    description: 'Scripted snapshots illustrating cluster formation; not a training run',
     data: { labels, clusters: clusterAssignments, epochs },
   };
 }

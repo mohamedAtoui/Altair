@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Text } from '@react-three/drei';
 import { Vector3 } from 'three';
@@ -22,26 +22,24 @@ export function NodeLabels() {
   const clusterLabels = useGraphStore((s) => s.clusterLabels);
   const selectedIndex = useParticleStore((s) => s.selectedIndex);
   const count = useParticleStore((s) => s.count);
-  const nodeLabelsRef = useRef<VisibleNodeLabel[]>([]);
+  const [visibleLabels, setVisibleLabels] = useState<VisibleNodeLabel[]>([]);
   const frameCountRef = useRef(0);
 
   const { camera } = useThree();
 
   useFrame(() => {
     if (!showLabels || count === 0) {
-      nodeLabelsRef.current = [];
       return;
     }
 
     // Throttle: recalculate every 3rd frame
     frameCountRef.current++;
-    if (frameCountRef.current % 3 !== 0) return;
+    if (frameCountRef.current % 6 !== 0) return;
 
     const { currentPositions } = useParticleStore.getState();
     const { rows, mapping } = useDataStore.getState();
     const labelCol = mapping.labelColumn;
     if (!labelCol || rows.length === 0) {
-      nodeLabelsRef.current = [];
       return;
     }
 
@@ -94,7 +92,7 @@ export function NodeLabels() {
       });
     }
 
-    nodeLabelsRef.current = visible;
+    setVisibleLabels(visible);
   });
 
   if (!showLabels || count === 0) return null;
@@ -102,7 +100,7 @@ export function NodeLabels() {
   return (
     <group>
       {/* Node text labels */}
-      {nodeLabelsRef.current.map((v) => (
+      {visibleLabels.map((v) => (
         <Text
           key={v.index}
           position={v.position}

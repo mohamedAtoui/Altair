@@ -1,5 +1,6 @@
 import { useRef, useEffect, useCallback, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
+import { PointBrowser } from './components/ui/PointBrowser';
 import { Scene } from './components/scene/Scene';
 import { OverlayPanel } from './components/ui/OverlayPanel';
 import { GestureIndicator } from './components/ui/GestureIndicator';
@@ -120,6 +121,7 @@ function TopologyIndicator() {
 
 function App() {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const isHandTrackingActive = useAppStore((s) => s.isHandTrackingActive);
   const mode = useAppStore((s) => s.mode);
   const error = useAppStore((s) => s.error);
   const setError = useAppStore((s) => s.setError);
@@ -134,7 +136,7 @@ function App() {
     if (autoLoadedRef.current || !isIntroComplete) return;
     autoLoadedRef.current = true;
 
-    const defaultDataset = DEMO_DATASETS[0];
+    const defaultDataset = DEMO_DATASETS[2];
     if (defaultDataset?.generateML) {
       loadML(defaultDataset.generateML());
     }
@@ -221,11 +223,12 @@ function App() {
         onShowExportGuide={() => setShowExportGuide(true)}
       />
       <TopologyPanel />
+      <PointBrowser />
       <GestureIndicator />
       <WebcamPreview videoRef={videoRef} />
 
       {/* Gesture hints */}
-      <GestureHints />
+      {isHandTrackingActive && <GestureHints />}
 
       {/* Modals */}
       {mode === 'loading' && <LoadingScreen />}
@@ -244,7 +247,7 @@ function App() {
 
       {/* Error toast */}
       {error && (
-        <div
+        <div role="alert"
           onClick={() => setError(null)}
           style={{
             position: 'fixed',

@@ -58,7 +58,7 @@ export function Tooltip3D() {
           {colorVal && <div style={categoryStyle}>[{String(colorVal)}]</div>}
 
           {/* Nearest neighbors */}
-          <div style={sectionLabel}>Nearest Neighbors</div>
+          <div style={sectionLabel}>Nearest in this 3D view</div>
           {neighbors.map((n) => {
             const nLabel = mapping.labelColumn ? rows[n.idx]?.[mapping.labelColumn] : `#${n.idx}`;
             return (

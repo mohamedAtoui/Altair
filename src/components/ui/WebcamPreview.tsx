@@ -1,3 +1,4 @@
+import { errorMessage } from '../../lib/dataValidation';
 import { useRef, useEffect, useState, useCallback } from 'react';
 import { useHandStore } from '../../stores/useHandStore';
 import { useAppStore } from '../../stores/useAppStore';
@@ -101,13 +102,13 @@ export function WebcamPreview({ videoRef }: WebcamPreviewProps) {
       await acquireCameraStream();
       // Now activate hand tracking — hook will pick up the pre-acquired stream
       setHandTrackingActive(true);
-    } catch (err: any) {
+    } catch (err) {
       console.error('[NEBULA] Camera permission failed:', err);
       useAppStore.getState().setHandTrackingStatus('error');
-      if (err.name === 'NotAllowedError') {
+      if (err instanceof Error && err.name === 'NotAllowedError') {
         setPermDenied(true);
       } else {
-        setStartError(`Camera error: ${err.message}`);
+        setStartError(`Camera error: ${errorMessage(err)}`);
       }
     }
   }, [setHandTrackingActive]);
@@ -180,13 +181,13 @@ export function WebcamPreview({ videoRef }: WebcamPreviewProps) {
             }}
           >
             <div style={{ color: '#ff5555', marginBottom: 6, fontWeight: 500 }}>
-              Camera permission denied
+              Camera blocked — mouse and keyboard still work
             </div>
             <div style={{ marginBottom: 6 }}>
               Click the <span style={{ color: '#fff' }}>lock icon</span> (or camera icon) in your browser's address bar, then set Camera to <span style={{ color: '#00ffa3' }}>Allow</span>.
             </div>
             <div style={{ color: 'rgba(255,255,255,0.35)' }}>
-              Then click Start Camera again.
+              You can keep exploring without a camera, or retry after changing the permission.
             </div>
           </div>
         )}

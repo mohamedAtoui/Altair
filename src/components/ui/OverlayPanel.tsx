@@ -44,13 +44,12 @@ export const OverlayPanel: React.FC<OverlayPanelProps> = ({
   const totalEpochs = useMLStore((s) => s.totalEpochs);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragOver, setIsDragOver] = useState(false);
-  const [mounted, setMounted] = useState(false);
+  const mounted = true;
 
   useEffect(() => {
     const styleEl = document.createElement('style');
     styleEl.textContent = KEYFRAMES;
     document.head.appendChild(styleEl);
-    setMounted(true);
     return () => {
       document.head.removeChild(styleEl);
     };

@@ -135,7 +135,7 @@ export function useParticleInteraction() {
 
     if (particle.count === 0) return;
 
-    const { currentPositions, targetPositions, basePositions, colors, sizes, count } = particle;
+    const { currentPositions, targetPositions, basePositions, colors, count } = particle;
     const [hx, hy, hz] = hand.worldPosition;
 
     // Store base colors on first frame
@@ -155,7 +155,7 @@ export function useParticleInteraction() {
 
     const mlStore = useMLStore.getState();
 
-    switch (hand.currentGesture) {
+    switch (hand.isHandDetected ? hand.currentGesture : Gesture.None) {
       case Gesture.SwipeLeft:
       case Gesture.SwipeRight: {
         if (swipeCooldownRef.current <= 0) {
@@ -286,7 +286,6 @@ export function useParticleInteraction() {
       default:
         // Spring back + restore colors
         applySpringBack(targetPositions, basePositions, count);
-        useParticleStore.setState({ selectedIndex: null });
         centroidsRef.current.clear();
         // Restore base colors
         for (let i = 0; i < count * 3; i++) {

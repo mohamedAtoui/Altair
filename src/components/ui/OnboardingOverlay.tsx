@@ -90,14 +90,12 @@ export const OnboardingOverlay: React.FC = () => {
   const currentGesture = useHandStore((s) => s.currentGesture);
 
   const [step, setStep] = useState(0);
-  const [visible, setVisible] = useState(false);
+  const [visible, setVisible] = useState(() => localStorage.getItem(STORAGE_KEY) !== "true");
 
   useEffect(() => {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored === 'true') {
       setOnboardingComplete(true);
-    } else {
-      setVisible(true);
     }
   }, [setOnboardingComplete]);
 
@@ -110,6 +108,13 @@ export const OnboardingOverlay: React.FC = () => {
       document.head.removeChild(styleEl);
     };
   }, [visible]);
+
+  const handleComplete = useCallback(() => {
+    setVisible(false);
+    setOnboardingComplete(true);
+    localStorage.setItem(STORAGE_KEY, 'true');
+  }, [setOnboardingComplete]);
+
 
   useEffect(() => {
     if (!visible || step >= STEPS.length) return;
@@ -124,13 +129,8 @@ export const OnboardingOverlay: React.FC = () => {
       }, 800);
       return () => clearTimeout(timer);
     }
-  }, [currentGesture, step, visible]);
+  }, [currentGesture, step, visible, handleComplete]);
 
-  const handleComplete = useCallback(() => {
-    setVisible(false);
-    setOnboardingComplete(true);
-    localStorage.setItem(STORAGE_KEY, 'true');
-  }, [setOnboardingComplete]);
 
   const handleSkip = useCallback(() => {
     handleComplete();

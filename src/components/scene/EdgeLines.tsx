@@ -9,7 +9,6 @@ import {
 } from 'three';
 import { useGraphStore } from '../../stores/useGraphStore';
 import { useParticleStore } from '../../stores/useParticleStore';
-import { useMLStore } from '../../stores/useMLStore';
 import { attentionGradient } from '../../lib/mlColorSchemes';
 
 const _softColor = new Color('rgb(150, 180, 220)');
@@ -71,7 +70,6 @@ export function EdgeLines() {
     if (!linesRef.current || !showEdges || edges.length === 0) return;
 
     const { currentPositions } = useParticleStore.getState();
-    const mlType = useMLStore.getState().datasetType;
     const posAttr = geometry.getAttribute('position') as Float32BufferAttribute;
     const colAttr = geometry.getAttribute('color') as Float32BufferAttribute;
     const posArr = posAttr.array as Float32Array;

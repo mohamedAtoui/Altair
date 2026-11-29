@@ -33,7 +33,7 @@ export const LoadingScreen: React.FC = () => {
 
   if (mode !== 'loading') return null;
 
-  const progressPct = Math.min(Math.max(processingProgress, 0), 100);
+  const progressPct = Math.min(Math.max(processingProgress * 100, 0), 100);
   const barWidth = 30;
   const filled = Math.round((progressPct / 100) * barWidth);
   const empty = barWidth - filled;

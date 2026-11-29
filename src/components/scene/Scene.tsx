@@ -1,3 +1,5 @@
+import { AutoFrame } from './AutoFrame';
+import { KeyboardNavigation } from './KeyboardNavigation';
 import { OrbitControls } from '@react-three/drei';
 import { ParticleCloud } from './ParticleCloud';
 import { HandCursor } from './HandCursor';
@@ -23,7 +25,10 @@ export function Scene() {
       <pointLight position={[10, 8, 10]} intensity={0.5} color="#eeeeff" />
       <pointLight position={[-8, -5, -10]} intensity={0.35} color="#ddeeff" />
 
+      <AutoFrame />
+      <KeyboardNavigation />
       <OrbitControls
+        makeDefault
         enablePan={false}
         enableDamping
         dampingFactor={0.05}

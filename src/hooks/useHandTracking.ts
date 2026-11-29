@@ -1,11 +1,13 @@
+import type { HandLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
+import { errorMessage } from '../lib/dataValidation';
 import { useEffect, useRef } from 'react';
 import { useHandStore } from '../stores/useHandStore';
 import { useAppStore } from '../stores/useAppStore';
 import { getCameraStream, releaseCameraStream } from '../lib/cameraStream';
 import { HAND_TRACKING_FPS } from '../constants/index';
 
-let HandLandmarkerClass: any = null;
-let FilesetResolverClass: any = null;
+let HandLandmarkerClass: typeof HandLandmarker | null = null;
+let FilesetResolverClass: typeof FilesetResolver | null = null;
 let mediaPipeLoading: Promise<void> | null = null;
 
 function loadMediaPipe(): Promise<void> {
@@ -21,7 +23,7 @@ function loadMediaPipe(): Promise<void> {
 }
 
 export function useHandTracking(videoRef: React.RefObject<HTMLVideoElement | null>) {
-  const landmarkerRef = useRef<any>(null);
+  const landmarkerRef = useRef<HandLandmarker | null>(null);
   const rafRef = useRef<number>(0);
   const lastTimeRef = useRef<number>(0);
   const cancelledRef = useRef(false);
@@ -72,7 +74,7 @@ export function useHandTracking(videoRef: React.RefObject<HTMLVideoElement | nul
       try {
         const result = landmarkerRef.current.detectForVideo(video, timestamp);
         if (result.landmarks && result.landmarks.length > 0) {
-          const lm = result.landmarks[0].map((p: any) => [p.x, p.y, p.z]);
+          const lm = result.landmarks[0].map((p) => [p.x, p.y, p.z]);
           useHandStore.getState().setRawLandmarks(lm);
           useHandStore.getState().setHandDetected(true);
         } else {
@@ -109,8 +111,9 @@ export function useHandTracking(videoRef: React.RefObject<HTMLVideoElement | nul
 
         // Create hand landmarker
         console.log('[NEBULA] Creating hand landmarker...');
+        if (!FilesetResolverClass || !HandLandmarkerClass) throw new Error("Hand tracking library unavailable");
         const fileset = await FilesetResolverClass.forVisionTasks(
-          'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm'
+          'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.32/wasm'
         );
         if (cancelledRef.current) return;
 
@@ -135,7 +138,7 @@ export function useHandTracking(videoRef: React.RefObject<HTMLVideoElement | nul
           console.log('[NEBULA] Detection loop starting');
           rafRef.current = requestAnimationFrame(detect);
         }
-      } catch (err: any) {
+      } catch (err) {
         if (!cancelledRef.current) {
           console.error('[NEBULA] Hand tracking init failed:', err);
           releaseCameraStream();
@@ -144,7 +147,7 @@ export function useHandTracking(videoRef: React.RefObject<HTMLVideoElement | nul
           }
           useAppStore.getState().setHandTrackingStatus('error');
           useAppStore.getState().setHandTrackingActive(false);
-          useAppStore.getState().setError(`Hand tracking failed: ${err.message}`);
+          useAppStore.getState().setError(`Hand tracking failed: ${errorMessage(err)}`);
         }
       }
     })();

@@ -129,3 +129,20 @@ button:focus-visible {
 input[type="file"] {
   display: none;
 }
+
+.intro-screen { min-height: 100dvh; padding: clamp(24px, 5vw, 72px); background: #080b0c; color: #e8eeeb; overflow: auto; }
+.intro-label, .intro-footer { font-size: 10px; letter-spacing: .15em; color: #9baaa3; }
+.intro-layout { min-height: 72vh; display: grid; grid-template-columns: 1.2fr 1fr; align-items: center; gap: 7vw; max-width: 1250px; margin: auto; }
+.intro-layout h1 { font-family: Georgia, serif; font-size: clamp(42px, 6vw, 78px); font-weight: 400; line-height: 1.07; letter-spacing: -.04em; margin-bottom: 24px; }
+.intro-layout p { max-width: 460px; line-height: 1.9; color: #aebdb5; font-size: 13px; }
+.intro-layout button { margin-top: 32px; display: block; padding: 16px 22px; background: #bcf2ce; color: #102218; font-size: 12px; }
+.intro-layout button span { margin-left: 28px; }
+.intro-layout small { display: block; margin-top: 18px; color: #aebdb5; font-size: 10px; }
+.intro-layout figure { color: #bcf2ce; border-top: 1px solid #334039; }
+.intro-layout figcaption { margin-top: 12px; color: #aebdb5; font-size: 10px; }
+.point-browser { position: fixed; left: 20px; bottom: 20px; z-index: 750; width: min(390px, calc(100vw - 40px)); padding: 12px; background: #090c0d; border: 1px solid #334039; }
+.point-browser label { display: block; color: #aebdb5; font-size: 10px; }
+.point-browser select { margin-top: 8px; }
+.point-browser small { display: block; margin-top: 10px; color: #b8c9bf; font-size: 9px; line-height: 1.8; }
+@media(max-width: 700px) { .intro-layout { grid-template-columns: 1fr; padding: 50px 0; } .intro-layout figure { max-width: 280px; } }
+@media(prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

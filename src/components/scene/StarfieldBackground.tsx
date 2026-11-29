@@ -14,9 +14,9 @@ export function StarfieldBackground() {
 
     for (let i = 0; i < count; i++) {
       // Random points on a sphere
-      const theta = Math.random() * Math.PI * 2;
-      const phi = Math.acos(2 * Math.random() - 1);
-      const r = radius * (0.8 + Math.random() * 0.2);
+      const theta = i * Math.PI * (3 - Math.sqrt(5));
+      const phi = Math.acos(1 - 2 * (i + .5) / count);
+      const r = radius * (0.8 + ((i * 13) % 101) / 500);
 
       pos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
       pos[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);

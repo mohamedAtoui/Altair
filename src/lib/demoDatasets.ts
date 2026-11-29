@@ -20,8 +20,8 @@ export interface DemoDataset {
 export const DEMO_DATASETS: DemoDataset[] = [
   {
     id: 'word-embeddings',
-    name: 'Word Embeddings',
-    description: '500 words with 50d GloVe-style vectors across 10 semantic clusters',
+    name: 'Synthetic Word Clusters',
+    description: 'Seeded synthetic vectors; no language model was trained',
     rowCount: 500,
     isML: true,
     generate: () => [], // ML datasets use generateML
@@ -29,8 +29,8 @@ export const DEMO_DATASETS: DemoDataset[] = [
   },
   {
     id: 'transformer-attention',
-    name: 'Transformer Attention',
-    description: '6-layer, 4-head attention patterns on a 20-token sentence',
+    name: 'Synthetic Attention',
+    description: 'Generated attention-shaped matrices; not measurements from a transformer',
     rowCount: 20,
     isML: true,
     generate: () => [],
@@ -38,8 +38,8 @@ export const DEMO_DATASETS: DemoDataset[] = [
   },
   {
     id: 'mnist-embeddings',
-    name: 'MNIST Digits',
-    description: '~500 digit embeddings pre-reduced to 3D with 10 clusters',
+    name: 'Synthetic Digit Clusters',
+    description: 'Synthetic digit labels and 3D coordinates; not MNIST outputs',
     rowCount: 500,
     isML: true,
     generate: () => [],
@@ -47,8 +47,8 @@ export const DEMO_DATASETS: DemoDataset[] = [
   },
   {
     id: 'training-dynamics',
-    name: 'Training Dynamics',
-    description: 'Embeddings evolving over 10 epochs from random to clustered',
+    name: 'Synthetic Training Snapshots',
+    description: 'Scripted snapshots illustrating cluster formation; not a training run',
     rowCount: 200,
     isML: true,
     generate: () => [],

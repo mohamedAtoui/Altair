@@ -20,21 +20,21 @@ const BASE_TOPOLOGY_MODES: TopologyModeConfig[] = [
   {
     id: 'hubs',
     name: 'Hubs',
-    description: 'Hub vectors — most connected embeddings radiate outward',
+    description: 'Hub view — an artificial arrangement around a well-connected point',
     diagramNodes: [[50, 50], [20, 20], [80, 20], [20, 80], [80, 80], [50, 15], [50, 85]],
     diagramEdges: [[0, 1], [0, 2], [0, 3], [0, 4], [0, 5], [0, 6]],
   },
   {
     id: 'clusters',
     name: 'Clusters',
-    description: 'Semantic clusters — natural groupings with sparse bridges',
+    description: 'Category groups — supplied labels, with artificial spacing and sparse bridges',
     diagramNodes: [[25, 30], [35, 20], [20, 45], [70, 55], [80, 70], [75, 40]],
     diagramEdges: [[0, 1], [0, 2], [1, 2], [3, 4], [3, 5], [4, 5], [2, 5]],
   },
   {
     id: 'similarity',
     name: 'Similarity',
-    description: 'Similarity graph — k-NN connections between nearest neighbors',
+    description: '3D proximity — k-NN connections in the displayed projection',
     diagramNodes: [[30, 20], [70, 20], [50, 50], [30, 80], [70, 80], [15, 50], [85, 50]],
     diagramEdges: [[0, 1], [0, 2], [1, 2], [2, 3], [2, 4], [3, 4], [0, 5], [1, 6], [3, 5], [4, 6]],
   },
@@ -298,7 +298,10 @@ export function TopologyPanel() {
         {topologyModes.map((mode) => {
           const isActive = mode.id === topologyMode;
           return (
-            <div
+            <button
+              type="button"
+              aria-pressed={isActive}
+              aria-label={`${mode.name} layout`}
               key={mode.id}
               onClick={() => handleModeChange(mode.id)}
               style={{
@@ -328,7 +331,7 @@ export function TopologyPanel() {
                   {mode.name}
                 </div>
               </div>
-            </div>
+            </button>
           );
         })}
       </div>
@@ -337,19 +340,19 @@ export function TopologyPanel() {
       <div style={{ height: 1, background: 'rgba(255,255,255,0.08)', margin: '8px 0 12px' }} />
 
       {/* Toggle switches */}
-      <div onClick={toggleEdges} style={toggleStyle}>
+      <button type="button" aria-pressed={showEdges} onClick={toggleEdges} style={{...toggleStyle, width: "100%", background: "transparent"}}>
         <span>Show Edges</span>
         <div style={switchStyle(showEdges)}>
           <div style={switchDotStyle(showEdges)} />
         </div>
-      </div>
+      </button>
 
-      <div onClick={toggleLabels} style={toggleStyle}>
+      <button type="button" aria-pressed={showLabels} onClick={toggleLabels} style={{...toggleStyle, width: "100%", background: "transparent"}}>
         <span>Show Labels</span>
         <div style={switchStyle(showLabels)}>
           <div style={switchDotStyle(showLabels)} />
         </div>
-      </div>
+      </button>
     </div>
   );
 }
